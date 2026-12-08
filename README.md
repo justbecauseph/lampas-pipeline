@@ -528,10 +528,10 @@ Minecraft native server-resource-pack protocol downloads on join
 
 ### Current Configuration
 
-| Resource Pack                                        | Delivery Owner       | Target Location            | Configuration                                |
-| ---------------------------------------------------- | -------------------- | -------------------------- | -------------------------------------------- |
-| Every `required` entry (for example `fluid-foolish`) | **Launcher-Managed** | `<gameDir>/resourcepacks/` | `[launcher.resourcepacks] required = [...]`  |
-| `lampas2`                                            | **Server-Enforced**  | `server.properties`        | `[server.resourcepack] artifact = "lampas2"` |
+| Resource Pack                                           | Delivery Owner       | Target Location            | Configuration                                |
+| ------------------------------------------------------- | -------------------- | -------------------------- | -------------------------------------------- |
+| Every `required` entry (for example `fresh-animations`) | **Launcher-Managed** | `<gameDir>/resourcepacks/` | `[launcher.resourcepacks] required = [...]`  |
+| `lampas2`                                               | **Server-Enforced**  | `server.properties`        | `[server.resourcepack] artifact = "lampas2"` |
 
 ### 1. Launcher-Managed Resource Packs (`[launcher.resourcepacks]`)
 
@@ -540,9 +540,10 @@ Configured in `pack/pack.toml`:
 ```toml
 [launcher.resourcepacks]
 required = [
-  "fresh-animations-extensions",
   "fresh-animations",
-  "fluid-foolish",
+  "fresh-animations-extensions",
+  "fa-player-extension",
+  "fresh-animations-classic-horses",
   "recolourful-containers-gui",
   "hud-reignited",
   "flintl0cks",
@@ -552,6 +553,7 @@ required = [
 
 - **Sync & Verification**: The launcher synchronizes required packs into `<gameDir>/resourcepacks/` and validates their SHA-256 checksums. If a local file has modified content with the same filename, the launcher detects the hash mismatch, downloads the updated revision, and replaces it atomically.
 - **Activation in `options.txt`**: Prior to bootstrapping the game, the launcher reconciles `options.txt`, deterministically placing managed packs into the active resource pack array while strictly preserving user-installed packs, ordering, comments, and game settings.
+- **Order**: The launcher appends the required packs after the player's own packs in the order of `required`. `options.txt` lists packs from lowest to highest priority, so a later entry overrides an earlier one: the Fresh Animations base pack comes before its extensions.
 - **Cleanup**: If a pack is removed from the required set, it is cleanly removed from `options.txt` on the next launch.
 
 ### 2. Server-Enforced Resource Pack (`[server.resourcepack]`)
