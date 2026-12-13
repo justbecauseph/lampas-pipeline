@@ -1,9 +1,21 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { parseTomlFile, writeTomlFile, writeJsonFile, readJsonFile } from "./utils";
+import * as fflate from "fflate";
+import {
+  blobCachePath,
+  canonicalizeRelativePath,
+  computeBufferHashes,
+  parseTomlFile,
+  withAbortTimeout,
+  writeTomlFile,
+  writeJsonFile,
+  readJsonFile,
+} from "./utils";
 import { MODRINTH_API, modrinthFetch } from "./modrinth-http";
 import { resolvePack } from "./resolver";
 import { buildManifests } from "./manifest";
+import { readModJar } from "./mod-metadata";
+import { USER_AGENT } from "./providers";
 import {
   CURSEFORGE_FABRIC_LOADER_TYPE,
   CURSEFORGE_MINECRAFT_GAME_ID,
@@ -17,9 +29,203 @@ export interface AddModOptions {
   packDir: string;
   query: string;
   side?: "client" | "server" | "both";
-  provider?: "modrinth" | "curseforge" | "lampas";
+  provider?: "modrinth" | "curseforge" | "lampas" | "direct";
   versionId?: string;
   depth?: number;
+  /** Descriptor id for a direct URL. */
+  id?: string;
+  /** Expected SHA-256 of a direct URL download. */
+  sha256?: string;
+}
+
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+const PROJECT_SITE_DOMAINS = ["modrinth.com", "curseforge.com"];
+const DIRECT_URL_RULE =
+  "Direct URLs must be https and point at a .jar file (other artifact types need a hand-written descriptor).";
+
+/** True for an http(s) query that the direct branch handles: `--provider direct`, or no provider and a host that is not a Modrinth or CurseForge project site (cdn.modrinth.com is direct). */
+function isDirectUrlQuery(query: string, provider: AddModOptions["provider"]): boolean {
+  if (!HTTP_URL_PATTERN.test(query)) return false;
+  if (provider === "direct") return true;
+  if (provider !== undefined) return false;
+  let host: string;
+  try {
+    host = new URL(query).hostname.toLowerCase();
+  } catch {
+    // Unparseable: the direct branch reports it.
+    return true;
+  }
+  // cdn.modrinth.com serves the jar itself, so it stays on the direct branch.
+  if (host === "cdn.modrinth.com") return true;
+  return !PROJECT_SITE_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+/** Returns the decoded file name of a direct URL, or throws unless it is https, has no credentials, and ends in .jar. */
+function directJarFilename(url: string): string {
+  let parsed: URL | undefined;
+  try {
+    parsed = new URL(url);
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed || parsed.protocol !== "https:") throw new Error(DIRECT_URL_RULE);
+  if (parsed.username || parsed.password) {
+    throw new Error("Direct URLs must not contain a username or password.");
+  }
+
+  let filename: string;
+  try {
+    filename = decodeURIComponent(parsed.pathname.split("/").pop() ?? "");
+  } catch {
+    throw new Error(DIRECT_URL_RULE);
+  }
+  if (!filename.toLowerCase().endsWith(".jar")) throw new Error(DIRECT_URL_RULE);
+  if (/[/\\]/.test(filename)) {
+    throw new Error("Direct URL file name must not contain '/' or '\\'.");
+  }
+  let canonical: string | undefined;
+  try {
+    canonical = canonicalizeRelativePath(`mods/${filename}`);
+  } catch {
+    canonical = undefined;
+  }
+  if (canonical !== `mods/${filename}`) {
+    throw new Error(`Direct URL file name '${filename}' is not a valid pack file name.`);
+  }
+  return filename;
+}
+
+/** The `name` in the jar's fabric.mod.json, or undefined when the jar or the file cannot be read. */
+function readFabricModName(jar: Uint8Array): string | undefined {
+  try {
+    const metadata = fflate.unzipSync(jar, {
+      filter: (file) => file.name === "fabric.mod.json",
+    })["fabric.mod.json"];
+    if (!metadata) return undefined;
+    const name = JSON.parse(new TextDecoder("utf-8").decode(metadata))?.name;
+    return typeof name === "string" && name.trim() !== "" ? name.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Throws when pack/mods already has a descriptor for `id` or for its `-`/`_` variant. The one
+ * exception is the exact `<id>.toml` direct descriptor, which `add` updates in place.
+ */
+function assertNoIdCollision(modsDir: string, id: string): void {
+  if (!fs.existsSync(modsDir)) return;
+  const variants = new Set([id, id.replace(/_/g, "-"), id.replace(/-/g, "_")]);
+  for (const file of fs.readdirSync(modsDir)) {
+    if (!file.endsWith(".toml")) continue;
+    const stem = path.basename(file, ".toml");
+    if (!variants.has(stem.toLowerCase())) continue;
+    const existing = parseTomlFile<ModDefinition>(path.join(modsDir, file));
+    if (stem === id && existing.provider?.type === "direct") continue;
+    throw new Error(
+      `pack/mods/${stem}.toml already exists (${existing.provider?.type ?? "unknown"} provider). Pass --id ${stem} to replace it, or another --id to add a separate descriptor.`,
+    );
+  }
+}
+
+/**
+ * Adds a mod from an https .jar URL. Downloads the file, pins its SHA-256 and writes a direct
+ * descriptor. The bytes go into the blob cache so `resolve` does not download them again.
+ */
+async function addDirectUrlMod(options: AddModOptions, url: string): Promise<void> {
+  const modsDir = path.join(options.packDir, "mods");
+  const filename = directJarFilename(url);
+
+  if (options.versionId?.trim()) {
+    throw new Error("--version does not apply to a direct URL.");
+  }
+  if (options.sha256 !== undefined && !/^[0-9a-fA-F]{64}$/.test(options.sha256)) {
+    throw new Error("--sha256 must be a 64-character hex SHA-256 digest.");
+  }
+  if (options.id !== undefined && !/^[a-z0-9][a-z0-9_-]*$/.test(options.id)) {
+    throw new Error("--id must be lowercase letters, digits, '-' or '_'.");
+  }
+
+  console.log(`[Artifact Manager] Downloading '${url}' to pin its SHA-256...`);
+  const bytes = await withAbortTimeout(
+    `downloading ${url}`,
+    async (signal) => {
+      const response = await fetch(url, { signal, headers: { "User-Agent": USER_AGENT } });
+      if (!response.ok) {
+        throw new Error(`Download of ${url} returned HTTP ${response.status}.`);
+      }
+      return Buffer.from(await response.arrayBuffer());
+    },
+    180_000,
+  );
+  const hashes = computeBufferHashes(bytes);
+  if (options.sha256 !== undefined && options.sha256.toLowerCase() !== hashes.sha256) {
+    throw new Error(
+      `Downloaded file sha256 ${hashes.sha256} does not match --sha256 ${options.sha256}.`,
+    );
+  }
+
+  const node = readModJar(bytes, filename);
+  if (node.error) {
+    throw new Error(`Downloaded file from ${url} is not a readable jar (${node.error}).`);
+  }
+  const fabricName = readFabricModName(bytes);
+
+  const stem = filename.replace(/\.jar$/i, "");
+  const sanitize = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+  let modId: string;
+  if (options.id !== undefined) {
+    modId = options.id;
+  } else {
+    const fabricId = node.mod?.id;
+    if (!fabricId) {
+      throw new Error(
+        `'${filename}' has no fabric.mod.json; pass --id <id> to name its descriptor.`,
+      );
+    }
+    modId = sanitize(fabricId);
+    assertNoIdCollision(modsDir, modId);
+  }
+
+  const tomlPath = path.join(modsDir, `${modId}.toml`);
+  const existing = fs.existsSync(tomlPath) ? parseTomlFile<ModDefinition>(tomlPath) : undefined;
+  const name = existing?.name || fabricName || stem;
+  const targetSide = options.side ?? existing?.side ?? "both";
+
+  const cacheDir = path.resolve(path.dirname(options.packDir), ".lampas", "cache", "sha256");
+  const cachePath = blobCachePath(cacheDir, hashes.sha256);
+  os_ensure_dir(path.dirname(cachePath));
+  fs.writeFileSync(cachePath, bytes);
+
+  const def: ModDefinition = {
+    name,
+    side: targetSide,
+    ...(existing?.type ? { type: existing.type } : {}),
+    ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
+    provider: {
+      type: "direct",
+      url,
+      sha256: hashes.sha256,
+      filename,
+      size: hashes.size,
+    },
+  };
+  writeTomlFile(tomlPath, def);
+
+  const sideNote = options.side
+    ? "(explicit)"
+    : existing?.side
+      ? "(kept from descriptor)"
+      : "(default)";
+  console.log(`\n✓ [Added Direct Mod] ${name} (${modId})`);
+  console.log(`   URL:      ${url}`);
+  console.log(`   File:     ${filename}`);
+  console.log(`   SHA-256:  ${hashes.sha256}`);
+  console.log(`   Side:     ${targetSide} ${sideNote}`);
+  if (existing && existing.provider?.type !== "direct") {
+    console.log(`   Replaced: ${modId}.toml (was a ${existing.provider?.type} descriptor)`);
+  }
+  console.log(`   Saved to: ${tomlPath}\n`);
 }
 
 export interface RemoveModOptions {
@@ -80,6 +286,13 @@ function detectModSide(
 }
 
 export async function addMod(options: AddModOptions) {
+  if (
+    (options.id !== undefined || options.sha256 !== undefined) &&
+    !isDirectUrlQuery(options.query.trim(), options.provider)
+  ) {
+    throw new Error("--id and --sha256 apply only to a direct .jar URL.");
+  }
+
   const packConfigFile = path.join(options.packDir, "pack.toml");
   const modsDir = path.join(options.packDir, "mods");
   const customDir = path.join(options.packDir, "custom");
@@ -99,6 +312,10 @@ export async function addMod(options: AddModOptions) {
 
   let rawQuery = options.query.trim();
   let explicitVersion = options.versionId?.trim();
+
+  if (options.provider === "direct" && !HTTP_URL_PATTERN.test(rawQuery)) {
+    throw new Error("--provider direct needs an https URL to a .jar file.");
+  }
 
   // 1. Handle local file paths
   if (rawQuery.endsWith(".jar") && fs.existsSync(rawQuery)) {
@@ -123,6 +340,9 @@ export async function addMod(options: AddModOptions) {
 
     writeTomlFile(tomlPath, def);
     console.log(`✓ [Added Custom Mod] ${filename} -> ${tomlPath}`);
+  } else if (isDirectUrlQuery(rawQuery, options.provider)) {
+    // 1b. Direct https URL to a .jar file
+    await addDirectUrlMod(options, rawQuery);
   } else {
     let query = rawQuery;
     let detectedProvider: "modrinth" | "curseforge" | undefined;

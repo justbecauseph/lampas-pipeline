@@ -3,6 +3,19 @@
 All notable changes to the `lampasctl` command-line distribution tool are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `add` accepts an `https://` URL to a `.jar` file, with or without `--provider direct`. It downloads the file, takes the descriptor id and name from `fabric.mod.json`, and writes `pack/mods/<id>.toml` with `provider.type = "direct"`, the URL, the SHA-256, the file name and the size. It stores the bytes under `.lampas/cache/sha256/` so `resolve` does not download them again, and it adds no dependencies. `--version` is rejected with a direct URL.
+- `add` takes `--id <id>` to set the descriptor id of a direct URL, and `--sha256 <hex>` to reject a download whose SHA-256 differs. A replaced descriptor keeps its `name`, `type`, `notes`, and `side` unless `--side` is passed.
+- `add` of a direct URL without `--id` stops when `pack/mods` already has a descriptor for the `fabric.mod.json` id under another provider, or under a `-`/`_` variant of that id. Pass `--id <stem>` to replace that descriptor, or another `--id` to add a separate one.
+
+### Changed
+
+- `resolve` downloads a direct artifact once and verifies it against `sha256`, and against `size` and `sha1` when they are declared. It records the real size, SHA-512, and SHA-1, and it derives the file name from the URL when `filename` is not set. Previously it trusted the descriptor: it wrote size 0 when `size` was absent, named the file `<id>.jar`, and wrote no SHA-512.
+- `resolve` rejects a direct URL that is not `https`, and a `sha256` that is not 64 hex digits.
+
 ## [1.9.0] - 2026-11-22
 
 ### Added

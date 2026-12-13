@@ -244,6 +244,9 @@ bun run lampasctl add https://www.curseforge.com/minecraft/mc-mods/appleskin/fil
 # Add a custom local JAR
 bun run lampasctl add ./my-custom-mod.jar --side both
 
+# Add a mod from a direct download URL (pinned by SHA-256)
+bun run lampasctl add https://example.com/files/some-mod-1.0.jar --id some-mod --side both
+
 # Remove a mod and re-synchronize manifests
 bun run lampasctl remove appleskin
 ```
@@ -260,6 +263,29 @@ CurseForge artifacts remain on the upstream CDN. During resolution, `lampasctl` 
 size, calculates the SHA-256/SHA-512 hashes required by Lampas, and keeps a verified local copy under the ignored
 `.lampas/cache/curseforge/` directory. Projects that disable third-party distribution must be downloaded manually and
 added as a local JAR instead.
+
+A direct URL is an `https://` link to a `.jar` file. `add` downloads it once, reads its `fabric.mod.json` for the
+default descriptor id and name, and writes a descriptor with `provider.type = "direct"`, `url`, `sha256`, `filename`, and
+`size`. `--sha256 <hex>` rejects a download whose SHA-256 differs, and `--id <id>` sets the descriptor id. Without `--sha256`, the pinned SHA-256 is whatever the URL served at add time, and `add` refuses a download that is not a readable jar. `resolve`
+downloads the file once, verifies it against `sha256` (and against `size` and `sha1` when they are declared), computes
+the SHA-512 and SHA-1, and keeps the verified copy under the ignored `.lampas/cache/sha256/` directory. `check-updates`
+skips direct artifacts because they have no upstream release to compare. The URL must use `https`, and a URL with a
+username or password is rejected. The Lampas launcher downloads artifacts only from hosts on its artifact host
+allowlist, such as `cdn.modrinth.com`, `edge.forgecdn.net`, `mediafilez.forgecdn.net`, and the Portal's blob storage.
+A client-side direct artifact on any other host fails to download in the launcher until that host is added to the
+allowlist there. A hand-written descriptor has this shape (`sha1` and `size` are optional):
+
+```toml
+name = "Some Mod"
+side = "both"
+
+[provider]
+type = "direct"
+url = "https://example.com/files/some-mod-1.0.jar"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+filename = "some-mod-1.0.jar"
+size = 123456
+```
 
 ### 2. Upstream Update Checker
 

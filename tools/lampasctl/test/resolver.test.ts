@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -201,6 +202,299 @@ describe("bulk Modrinth resolution", () => {
       const secondLock = await resolvePack({ packDir, lockFile });
       expect(secondLock.artifacts["better-end"].sha256).toBe(sampleSha256);
       expect(downloadCount).toBe(1); // No new network downloads
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("direct provider resolution", () => {
+  const jarBytes = Buffer.from("direct provider fixture jar bytes\n");
+  const jarUrl = "https://files.example.com/dl/example-mod-1.0.0.jar";
+  // Expected values are computed here with node:crypto, not taken from the resolver.
+  const expectedSha256 = createHash("sha256").update(jarBytes).digest("hex");
+  const expectedSha1 = createHash("sha1").update(jarBytes).digest("hex");
+  const expectedSha512 = createHash("sha512").update(jarBytes).digest("hex");
+
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  function createDirectPack(providerLines: string[]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-direct-resolver-"));
+    const packDir = path.join(dir, "pack");
+    fs.mkdirSync(path.join(packDir, "mods"), { recursive: true });
+    fs.writeFileSync(
+      path.join(packDir, "pack.toml"),
+      [
+        "[pack]",
+        'name = "Direct Test"',
+        'version = "1.0.0"',
+        'minecraft = "26.2"',
+        "[loader]",
+        'type = "fabric"',
+        'version = "0.19.3"',
+        "",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(packDir, "mods", "example-mod.toml"),
+      ['name = "Example Mod"', 'side = "both"', "[provider]", ...providerLines, ""].join("\n"),
+    );
+    return { dir, packDir, lockFile: path.join(packDir, "pack.lock.json") };
+  }
+
+  /** Serves `body` for `url` and returns the list of every requested URL. */
+  function serveFile(url: string, body: Buffer): string[] {
+    const requested: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const requestUrl =
+        typeof input === "string" || input instanceof URL ? input.toString() : input.url;
+      requested.push(requestUrl);
+      return requestUrl === url
+        ? new Response(new Uint8Array(body), { status: 200 })
+        : new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    return requested;
+  }
+
+  function blobPath(dir: string, sha256: string): string {
+    return path.join(dir, ".lampas", "cache", "sha256", sha256.slice(0, 2), sha256);
+  }
+
+  test("resolves a url and sha256 descriptor to the real hashes, size and file name", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+    ]);
+    const requested = serveFile(jarUrl, jarBytes);
+    try {
+      const lock = await resolvePack({ packDir, lockFile });
+
+      expect(lock.artifacts["example-mod"]).toEqual({
+        id: "example-mod",
+        name: "Example Mod",
+        side: "both",
+        filename: "example-mod-1.0.0.jar",
+        size: jarBytes.length,
+        sha256: expectedSha256,
+        sha512: expectedSha512,
+        sha1: expectedSha1,
+        downloadUrl: jarUrl,
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "direct" },
+      });
+      expect(requested.filter((url) => url === jarUrl)).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("reuses the lock entry on the next resolve without downloading", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+    ]);
+    const requested = serveFile(jarUrl, jarBytes);
+    try {
+      const first = await resolvePack({ packDir, lockFile });
+
+      // Remove the blob cache so that only the lock entry can supply the hashes.
+      fs.rmSync(blobPath(dir, expectedSha256), { force: true });
+      const second = await resolvePack({ packDir, lockFile });
+
+      expect(second.artifacts["example-mod"]).toEqual(first.artifacts["example-mod"]);
+      expect(requested.filter((url) => url === jarUrl)).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a download whose bytes do not match the descriptor sha256", async () => {
+    const wrongSha256 = createHash("sha256").update("different bytes").digest("hex");
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${wrongSha256}"`,
+    ]);
+    serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow();
+      expect(fs.existsSync(blobPath(dir, wrongSha256))).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a declared size that differs from the downloaded bytes", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      `size = ${jarBytes.length + 1}`,
+    ]);
+    serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        `direct provider size ${jarBytes.length + 1} does not match the downloaded file (${jarBytes.length} bytes)`,
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects an http url before making any request", async () => {
+    const httpUrl = jarUrl.replace("https://", "http://");
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${httpUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+    ]);
+    const requested = serveFile(httpUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        "direct provider url must be an absolute https URL.",
+      );
+      expect(requested).toHaveLength(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a declared sha1 that does not match the downloaded bytes", async () => {
+    const wrongSha1 = createHash("sha1").update("different bytes").digest("hex");
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      `sha1 = "${wrongSha1}"`,
+    ]);
+    serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        `direct provider sha1 ${wrongSha1} does not match the downloaded file (${expectedSha1}).`,
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("uses the descriptor filename instead of the URL's file name", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      'filename = "renamed-mod.jar"',
+    ]);
+    serveFile(jarUrl, jarBytes);
+    try {
+      const lock = await resolvePack({ packDir, lockFile });
+      expect(lock.artifacts["example-mod"].filename).toBe("renamed-mod.jar");
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("downloads again when the descriptor url changes after the lock was written", async () => {
+    const mirrorUrl = "https://mirror.example.com/dl/example-mod-1.0.0.jar";
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+    ]);
+    serveFile(jarUrl, jarBytes);
+    try {
+      await resolvePack({ packDir, lockFile });
+
+      // Remove the blob cache so that only the lock entry could supply the bytes.
+      fs.rmSync(blobPath(dir, expectedSha256), { force: true });
+      fs.writeFileSync(
+        path.join(packDir, "mods", "example-mod.toml"),
+        [
+          'name = "Example Mod"',
+          'side = "both"',
+          "[provider]",
+          'type = "direct"',
+          `url = "${mirrorUrl}"`,
+          `sha256 = "${expectedSha256}"`,
+          "",
+        ].join("\n"),
+      );
+      const requested = serveFile(mirrorUrl, jarBytes);
+
+      const lock = await resolvePack({ packDir, lockFile });
+
+      expect(lock.artifacts["example-mod"].downloadUrl).toBe(mirrorUrl);
+      expect(requested.filter((url) => url === mirrorUrl)).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a descriptor filename that is not a valid pack file name", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      'filename = "a:b.jar"',
+    ]);
+    const requested = serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        "direct provider filename 'a:b.jar' is not a valid file name.",
+      );
+      expect(requested).toHaveLength(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a non-string sha1 before any request", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      "sha1 = 1234",
+    ]);
+    const requested = serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        "direct provider sha1 must be a 40-character hex digest.",
+      );
+      expect(requested).toHaveLength(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a size of 0 before any request", async () => {
+    const { dir, packDir, lockFile } = createDirectPack([
+      'type = "direct"',
+      `url = "${jarUrl}"`,
+      `sha256 = "${expectedSha256}"`,
+      "size = 0",
+    ]);
+    const requested = serveFile(jarUrl, jarBytes);
+    try {
+      await expect(resolvePack({ packDir, lockFile })).rejects.toThrow(
+        "direct provider size must be a positive integer.",
+      );
+      expect(requested).toHaveLength(0);
     } finally {
       globalThis.fetch = originalFetch;
       fs.rmSync(dir, { recursive: true, force: true });

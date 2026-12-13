@@ -1,4 +1,6 @@
 import {
+  blobCachePath,
+  canonicalizeRelativePath,
   computeBufferHashes,
   computeFileHashesStreaming,
   downloadFileVerified,
@@ -13,7 +15,7 @@ import {
   curseForgeSha1,
   type CurseForgeFile,
 } from "./curseforge";
-import type { ModDefinition, ResolvedArtifact, Side } from "./types";
+import type { ModDefinition, ProviderConfig, ResolvedArtifact, Side } from "./types";
 import { MODRINTH_API, MODRINTH_USER_AGENT, modrinthFetch } from "./modrinth-http";
 import * as path from "node:path";
 import * as fs from "node:fs";
@@ -137,6 +139,86 @@ export class ModrinthClient {
     const url = `${MODRINTH_API}/project/${projectIdOrSlug}`;
     return this.fetchJson<ModrinthProject>(url);
   }
+}
+
+type DirectProvider = Extract<ProviderConfig, { type: "direct" }>;
+
+function parseDirectUrl(modId: string, name: string, value: string): URL {
+  let url: URL | undefined;
+  try {
+    url = new URL(value);
+  } catch {
+    url = undefined;
+  }
+  if (!url || url.protocol !== "https:" || !url.hostname || url.username || url.password) {
+    throw new Error(`Mod '${modId}' (${name}): direct provider url must be an absolute https URL.`);
+  }
+  return url;
+}
+
+function directSha256(modId: string, name: string, value: string): string {
+  if (typeof value !== "string" || !/^[0-9a-fA-F]{64}$/.test(value)) {
+    throw new Error(
+      `Mod '${modId}' (${name}): direct provider sha256 must be a 64-character hex digest.`,
+    );
+  }
+  return value.toLowerCase();
+}
+
+function directFilename(modId: string, name: string, provider: DirectProvider, url: URL): string {
+  const invalid = `Mod '${modId}' (${name}): direct provider needs a 'filename' (could not derive one from the url).`;
+  let filename: string;
+  if (provider.filename !== undefined) {
+    filename = provider.filename;
+  } else {
+    try {
+      filename = decodeURIComponent(url.pathname.split("/").pop() ?? "");
+    } catch {
+      throw new Error(invalid);
+    }
+  }
+  let canonical: string | undefined;
+  try {
+    canonical = canonicalizeRelativePath(`mods/${filename}`);
+  } catch {
+    canonical = undefined;
+  }
+  if (
+    typeof filename !== "string" ||
+    filename === "" ||
+    filename === "." ||
+    filename === ".." ||
+    /[/\\]/.test(filename) ||
+    canonical !== `mods/${filename}`
+  ) {
+    if (provider.filename !== undefined) {
+      throw new Error(
+        `Mod '${modId}' (${name}): direct provider filename '${filename}' is not a valid file name.`,
+      );
+    }
+    throw new Error(invalid);
+  }
+  return filename;
+}
+
+/** Hashes from a lock entry for the same direct artifact, so `resolve` does not download it again. */
+function reusableDirectHashes(
+  provider: DirectProvider,
+  sha256: string,
+  filename: string,
+  cachedArtifact?: ResolvedArtifact,
+): { size: number; sha512: string; sha1?: string } | undefined {
+  if (!cachedArtifact || cachedArtifact.provider?.type !== "direct") return undefined;
+  const { sha512, sha1 } = cachedArtifact;
+  const matches =
+    typeof sha512 === "string" &&
+    cachedArtifact.sha256?.toLowerCase() === sha256 &&
+    cachedArtifact.downloadUrl === provider.url &&
+    cachedArtifact.filename === filename &&
+    cachedArtifact.size > 0 &&
+    (provider.size === undefined || provider.size === cachedArtifact.size) &&
+    (provider.sha1 === undefined || sha1?.toLowerCase() === provider.sha1.toLowerCase());
+  return matches ? { size: cachedArtifact.size, sha512, sha1 } : undefined;
 }
 
 export class ArtifactResolver {
@@ -402,14 +484,79 @@ export class ArtifactResolver {
             ? "resourcepacks"
             : "mods";
 
+      const url = parseDirectUrl(modId, name, provider.url);
+      const sha256 = directSha256(modId, name, provider.sha256);
+      if (
+        provider.size !== undefined &&
+        (!Number.isSafeInteger(provider.size) || provider.size <= 0)
+      ) {
+        throw new Error(
+          `Mod '${modId}' (${name}): direct provider size must be a positive integer.`,
+        );
+      }
+      if (
+        provider.sha1 !== undefined &&
+        (typeof provider.sha1 !== "string" || !/^[0-9a-fA-F]{40}$/.test(provider.sha1))
+      ) {
+        throw new Error(
+          `Mod '${modId}' (${name}): direct provider sha1 must be a 40-character hex digest.`,
+        );
+      }
+      if (
+        provider.filename !== undefined &&
+        (typeof provider.filename !== "string" || provider.filename === "")
+      ) {
+        throw new Error(
+          `Mod '${modId}' (${name}): direct provider filename must be a non-empty string.`,
+        );
+      }
+      const filename = directFilename(modId, name, provider, url);
+
+      let hashes = reusableDirectHashes(provider, sha256, filename, cachedArtifact);
+      if (!hashes) {
+        const cachePath = blobCachePath(
+          path.resolve(baseDir, ".lampas", "cache", "sha256"),
+          sha256,
+        );
+        let downloaded = fs.existsSync(cachePath)
+          ? await computeFileHashesStreaming(cachePath)
+          : undefined;
+        if (!downloaded || downloaded.sha256 !== sha256) {
+          await downloadFileVerified(provider.url, cachePath, {
+            expectedHash: sha256,
+            algorithm: "sha256",
+            headers: { "User-Agent": USER_AGENT },
+            timeoutMs: 180_000,
+            attempts: 3,
+          });
+          downloaded = await computeFileHashesStreaming(cachePath);
+        }
+        hashes = downloaded;
+      }
+
+      if (provider.size !== undefined && provider.size !== hashes.size) {
+        throw new Error(
+          `Mod '${modId}' (${name}): direct provider size ${provider.size} does not match the downloaded file (${hashes.size} bytes).`,
+        );
+      }
+      if (
+        provider.sha1 !== undefined &&
+        hashes.sha1?.toLowerCase() !== provider.sha1.toLowerCase()
+      ) {
+        throw new Error(
+          `Mod '${modId}' (${name}): direct provider sha1 ${provider.sha1} does not match the downloaded file (${hashes.sha1}).`,
+        );
+      }
+
       return {
         id: modId,
         name: def.name,
         side,
-        filename: provider.filename || `${modId}.jar`,
-        size: provider.size || 0,
-        sha256: provider.sha256,
-        ...(provider.sha1 ? { sha1: provider.sha1 } : {}),
+        filename,
+        size: hashes.size,
+        sha256,
+        sha512: hashes.sha512,
+        sha1: hashes.sha1,
         downloadUrl: provider.url,
         artifactType,
         targetDir,

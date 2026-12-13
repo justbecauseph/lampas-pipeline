@@ -56,9 +56,13 @@ Commands:
                           lampasctl add https://modrinth.com/mod/appleskin/version/mc1.21-2.5.1
                           lampasctl add https://www.curseforge.com/minecraft/mc-mods/appleskin
                           lampasctl add appleskin --provider curseforge
+                          lampasctl add https://example.com/files/some-mod-1.0.jar --id some-mod
     -s, --side <side>   Target side: client | server | both (default: both)
     -v, --version <ver> Pin a Modrinth version or numeric CurseForge file ID
-    --provider <name>   Source for slugs/IDs: modrinth | curseforge (default: modrinth)
+    --provider <name>   Source for slugs/IDs: modrinth | curseforge | direct (default: modrinth)
+                        A direct https URL to a .jar file is detected without --provider
+    --id <id>           Descriptor id for a direct URL (default: the jar's fabric.mod.json id)
+    --sha256 <hex>      Expected SHA-256 of a direct URL download; a mismatch aborts the add
     -p, --pack <path>   Pack directory (default: ./pack)
 
   remove <mod-id>       Remove a mod from the pack and auto-update manifests (alias: rm)
@@ -318,7 +322,7 @@ async function main() {
         const query = positional[0] || flags.query;
         if (!query) {
           console.error(
-            "Error: Please specify a mod slug, project ID, Modrinth/CurseForge URL, or .jar file path.",
+            "Error: Please specify a mod slug, project ID, Modrinth/CurseForge URL, direct .jar URL, or .jar file path.",
           );
           console.log("Example: lampasctl add appleskin --side client");
           process.exit(1);
@@ -329,9 +333,15 @@ async function main() {
         if (side && !["client", "server", "both"].includes(side)) {
           throw new Error("--side must be one of: client, server, both");
         }
-        const provider = flags.provider as "modrinth" | "curseforge" | undefined;
-        if (provider && !["modrinth", "curseforge"].includes(provider)) {
-          throw new Error("--provider must be one of: modrinth, curseforge");
+        const provider = flags.provider as "modrinth" | "curseforge" | "direct" | undefined;
+        if (provider && !["modrinth", "curseforge", "direct"].includes(provider)) {
+          throw new Error("--provider must be one of: modrinth, curseforge, direct");
+        }
+        if (flags.id !== undefined && (flags.id === "" || flags.id === "true")) {
+          throw new Error("--id needs a value, e.g. --id some-mod");
+        }
+        if (flags.sha256 !== undefined && (flags.sha256 === "" || flags.sha256 === "true")) {
+          throw new Error("--sha256 needs a value, e.g. --sha256 <64 hex characters>");
         }
 
         await addMod({
@@ -340,6 +350,8 @@ async function main() {
           side,
           provider,
           versionId: flags.version,
+          id: flags.id,
+          sha256: flags.sha256,
         });
         break;
       }
