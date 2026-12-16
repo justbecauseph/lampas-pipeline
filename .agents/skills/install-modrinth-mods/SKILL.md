@@ -1,126 +1,100 @@
 ---
 name: install-modrinth-mods
 description: >-
-  Search, add, update, and resolve Modrinth mods for the Lampas modpack pipeline. Use this skill when installing mods from Modrinth (by slug, ID, or URL), pinning mod versions, configuring distribution sides (client, server, both), resolving transitive dependencies, and regenerating modpack manifests.
+  Add, update, hold, blacklist, or remove Modrinth, CurseForge, and direct-URL mods, shaders, and
+  resource packs in the Lampas modpack pipeline via `lampasctl`. Use when installing or updating
+  upstream mods, pinning versions, configuring distribution sides (`client`, `server`, `both`),
+  resolving `pack.lock.json`, validating dependencies, or checking upstream updates.
 ---
 
-# Install Modrinth Mods Skill
+# Install Modrinth (and Upstream) Mods
 
-This skill guides the discovery, installation, version-pinning, dependency resolution, and manifest generation for **Modrinth mods, shaders, and resource packs** in the Lampas Modpack Pipeline.
+Use `bun run lampasctl` directly from the `lampas-pipeline` root to add, update, or remove Modrinth, CurseForge, and direct-URL artifacts. For full pack management (including `pack.toml`, config patches, and custom JARs) see `manage-lampas-pack`; for releasing, see `lampas-pipeline-release`.
 
----
+> [!NOTE]
+> `pack/` is a git submodule of the private `justbecauseph/lampas2-pack` repository, and `manifest/` is gitignored. Ensure `pack/` is on `main` before editing (`git -C pack switch main`). Commit and push inside `pack/` first, then commit the `pack` pointer in `lampas-pipeline`.
 
-## ⚡ Quick Start
+- Run `bun run lampasctl help` for CLI usage. Never run `lampasctl <subcommand> --help`, because the parser executes the named subcommand.
+- Pass `--verbose` (for example `bun run lampasctl --verbose resolve`) for per-artifact progress.
+- Do not hand-write `pack/mods/*.toml` or edit `pack/pack.lock.json` directly.
 
-### 1. Using `lampasctl add` directly:
+## 1. Add Mods, Shaders, and Resource Packs (`lampasctl add`)
 
-```bash
-# Add a Modrinth mod (latest compatible release for MC 26.2)
+### Modrinth (default provider)
+
+```powershell
+# Latest compatible release for pack.toml's Minecraft & Fabric versions
 bun run lampasctl add sodium --side client
 
-# Add with pinned version
+# Pinned version (inline @ / : / ==, -v / --version, or version URL)
 bun run lampasctl add appleskin@2.5.1 --side client
-
-# Add via Modrinth URL
-bun run lampasctl add https://modrinth.com/mod/lithium --side both
-```
-
-### 2. Using the Automated Skill Script:
-
-```bash
-bun run .agents/skills/install-modrinth-mods/scripts/install-modrinth.ts <slug_or_url> [--side <client|server|both>] [--version <ver>]
-```
-
----
-
-## 🛠️ Step-by-Step Installation Workflow
-
-### Step 1: Identify Mod Identifier or URL
-
-Modrinth mods can be targeted using any of the following formats:
-
-- **Slug**: e.g., `sodium`, `lithium`, `cloth-config`, `ferrite-core`
-- **Project ID**: e.g., `AANobbMI`, `9s6osm5g`
-- **Web URL**: e.g., `https://modrinth.com/mod/appleskin`
-- **Direct Version URL**: e.g., `https://modrinth.com/mod/appleskin/version/mc1.21-2.5.1` or `https://modrinth.com/version/v9e8X1z`
-
-### Step 2: Determine Distribution Side (`--side`)
-
-Always choose the appropriate side constraint to prevent server crashes and optimize client downloads:
-
-| Target Side     | Flag            | When to Use                                                                             |      Manifest Targets       |
-| :-------------- | :-------------- | :-------------------------------------------------------------------------------------- | :-------------------------: |
-| **Client Only** | `--side client` | HUDs, GUI tweaks, mini-maps, visual shaders, audio mods, client rendering optimizations | `client-manifest.json` only |
-| **Server Only** | `--side server` | Chunk pre-generators, admin/audit tools, dedicated server performance, server logging   | `server-manifest.json` only |
-| **Both Sides**  | `--side both`   | Content mods, entities, blocks, worldgen biomes, synced networking mods, voicechat      |       Both manifests        |
-
-> [!NOTE]
-> If `--side` is omitted, `lampasctl` queries the Modrinth API and automatically sets `client`, `server`, or `both` based on the project's upstream metadata.
-
-### Step 3: Execute Installation Command
-
-Run `lampasctl add` with your desired options:
-
-```bash
-# Example A: Add client-only rendering mod with pinned version
 bun run lampasctl add iris -v 1.7.0 --side client
-
-# Example B: Add shared content mod
-bun run lampasctl add fabric-api --side both
-
-# Example C: Add server-only performance mod
-bun run lampasctl add chunky --side server
+bun run lampasctl add https://modrinth.com/mod/lithium --side both
+bun run lampasctl add https://modrinth.com/version/v9e8X1z --side client
 ```
 
-#### What `lampasctl add` performs automatically:
+- **Side auto-detection:** If `--side` is omitted, `lampasctl` queries Modrinth `client_side`/`server_side` metadata.
+- **Shaders & resource packs:** Saved under `pack/shaderpacks/` or `pack/resourcepacks/` with `side = "client"`.
+- **Transitive dependencies:** Required Modrinth dependencies are installed recursively with the same target side.
 
-1. Queries the Modrinth v2 API for compatible versions matching Minecraft 26.2 and Fabric.
-2. Writes the TOML definition to `pack/mods/<slug>.toml` (or `pack/shaderpacks/` / `pack/resourcepacks/`).
-3. Recursively resolves and installs all required upstream transitive dependencies.
-4. Updates `pack/pack.lock.json` with pinned SHA-256 and SHA-512 hashes.
-5. Re-generates distribution manifests in `manifest/`.
+### CurseForge
 
-> [!NOTE]
-> `pack/` is a git submodule of the private `justbecauseph/lampas2-pack` repository. Changes made by this workflow show in `git -C pack status`, not in the lampas-pipeline `git status`. Commit and push inside `pack/` (on `main`) first, then commit the updated `pack` pointer in lampas-pipeline. `manifest/` is gitignored.
+```powershell
+bun run lampasctl add https://www.curseforge.com/minecraft/mc-mods/appleskin --side client
+bun run lampasctl add appleskin --provider curseforge --side client
+bun run lampasctl add 248787 --provider curseforge --version 5604145 --side client
+```
 
-### Step 4: Validate Pack Integrity & Dependencies
+- Requires `CURSEFORGE_API_KEY` in the environment or `.env`.
+- `--version` accepts a numeric CurseForge file ID.
+- CurseForge `add` defaults `--side` to `both` when omitted; pass `--side` explicitly for client-only or server-only mods.
 
-Run the pack validator to verify Fabric loader compatibility and JiJ integrity:
+### Direct HTTPS `.jar` URL
 
-```bash
+```powershell
+bun run lampasctl add https://example.com/files/some-mod-1.0.jar --id some-mod --side both
+bun run lampasctl add https://cdn.modrinth.com/data/.../mod.jar --sha256 <64-hex> --side client
+```
+
+- Auto-detected for non-Modrinth/CurseForge `https://.../*.jar` URLs (including `cdn.modrinth.com`), or forced with `--provider direct`.
+- Pins `sha256`, `size`, and `filename`; `--version` is rejected and no dependencies are installed.
+- Client-side direct URLs only download in the Lampas launcher if their host is on the launcher's allowlist (`cdn.modrinth.com`, `edge.forgecdn.net`, `mediafilez.forgecdn.net`, and the Portal blob route).
+
+## 2. Validate, Manifest, and Diff
+
+Always run `validate` after `add` or `remove`:
+
+```powershell
 bun run lampasctl validate
 ```
 
-### Step 5: (Optional) Rebuild Manifests & Test Installation
+- `validate` checks `fabric.mod.json` and nested jar-in-jar (`jars`) `depends`/`breaks` per side, Fabric Meta compatibility (`--skip-meta-check` offline), `[[hold]]`/`[[blacklist]]`, and manifest schema/protected-path rules.
+- `bun run lampasctl manifest` regenerates `manifest/` and prints a Portal comparison against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`) using `PACK_DEPLOY_TOKEN` from `.env`/shell.
+- `bun run lampasctl diff --from <old-manifest.json> --to manifest/client-manifest.json` compares two manifests.
 
-If you edited TOML files manually or need to update output directories:
+## 3. Check & Apply Upstream Updates, Holds, and Blacklists
 
-```bash
-# Re-resolve lockfile
-bun run lampasctl resolve
-
-# Re-build manifests
-bun run lampasctl manifest
-
-# Test installation into local test instance
-bun run lampasctl install --manifest ./manifest/client-manifest.json --target ./test-instance/minecraft
-```
-
-### Step 6: Upstream Update Auditing
-
-To check if any installed Modrinth mods have newer releases:
-
-```bash
-# Preview updates
+```powershell
 bun run lampasctl check-updates
-
-# Automatically apply updates to pack/mods/*.toml
+bun run lampasctl check-updates --markdown update_summary.md
 bun run lampasctl check-updates --apply
+bun run lampasctl check-updates --force --apply
 ```
 
----
+- Checks `mods/`, `shaderpacks/`, `shaders/`, and `resourcepacks/` (skips `direct` and `lampas` artifacts) and automatically skips releases whose `mc` tag targets another Minecraft release line.
+- After `--apply`, run `bun run lampasctl resolve`, `bun run lampasctl manifest`, and `bun run lampasctl validate`.
+- **`[[hold]]` in `pack/pack.toml`:** Keeps an installed descriptor pinned (`--force` does **not** release holds; `mod_id` must match the exact case-sensitive descriptor basename).
+- **`[[blacklist]]` in `pack/pack.toml`:** Blocks `mod_id`, `project_id`, or `version_id` rules (`validate` rejects installed blacklisted artifacts; `--force` bypasses blacklists for `check-updates` only).
 
-## 📚 References & Scripts
+## 4. Remove a Mod (`lampasctl remove`)
 
-- [Modrinth Integration Guide & Reference](./references/modrinth-guide.md)
-- [Modrinth Install Helper Script](./scripts/install-modrinth.ts)
+```powershell
+bun run lampasctl remove <mod-id>   # alias: rm
+```
+
+Remove any matching `[[hold]]` in `pack/pack.toml` (and any `[launcher.resourcepacks]`/`[server.resourcepack]` reference), then run `bun run lampasctl validate`.
+
+## References & Scripts
+
+- [Modrinth & Upstream Integration Reference](./references/modrinth-guide.md)
+- [Install Helper Script](./scripts/install-modrinth.ts)

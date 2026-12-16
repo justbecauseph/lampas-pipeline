@@ -1,129 +1,95 @@
 ---
 name: deploy-custom-jars
 description: >-
-  Deploy custom JAR mods and override libraries to the Lampas modpack pipeline and generate release manifests for both localhost:3000 and https://dev.lampas.town. Use this skill when adding, updating, or packaging local or in-house custom JAR files, resolving lockfiles, generating dual-target manifests (localhost and dev.lampas.town), and publishing to portal environments.
+  Stage, update, or remove custom or in-house JAR mods in the Lampas modpack pipeline using
+  `lampasctl`, regenerate `pack.lock.json` and manifests, and validate pack integrity. Use when
+  adding, updating, or removing local `pack/custom/*.jar` artifacts; for full pack releases see
+  `lampas-pipeline-release`.
 ---
 
-# Deploy Custom JARs Skill
+# Deploy Custom JARs
 
-This skill guides the process of adding, updating, and deploying custom or in-house `.jar` mods to the Lampas Modpack Pipeline, and generating distribution manifests for both **`localhost:3000`** and **`https://dev.lampas.town`**.
+Stage, update, or remove custom `.jar` mods in `lampas-pipeline/pack/` using `lampasctl`.
 
 > [!NOTE]
-> `pack/` is a git submodule of the private `justbecauseph/lampas2-pack` repository. Changes made by this workflow show in `git -C pack status`, not in the lampas-pipeline `git status`. Commit and push inside `pack/` (on `main`) first, then commit the updated `pack` pointer in lampas-pipeline. `manifest/` is gitignored.
+> `pack/` is a git submodule of the private `justbecauseph/lampas2-pack` repository, and `manifest/` is gitignored. Changes show in `git -C pack status`, while `lampas-pipeline` shows only a modified `pack` pointer. Commit and push inside `pack/` (on `main`) first, then commit the updated `pack` pointer in `lampas-pipeline`.
 
----
+## 1. Preflight
 
-## ⚡ Quick Start (Automated Helper)
+Run all commands from the `lampas-pipeline` root:
 
-To deploy a custom JAR and generate manifests for both environments in one step:
-
-```bash
-bun run .agents/skills/deploy-custom-jars/scripts/deploy-custom-jar.ts <path-to-jar> --side <client|server|both>
+```powershell
+git status --short --branch
+git -C pack status --short --branch
+git -C pack switch main
 ```
 
-Or to regenerate manifests for both `localhost:3000` and `https://dev.lampas.town` without adding a new JAR:
+- `git submodule update` leaves `pack/` on a detached `HEAD`; run `git -C pack switch main` before editing.
+- Use `bun run lampasctl help` for CLI usage. Never run `lampasctl <subcommand> --help`, because the parser executes the named subcommand.
+- Pass `--verbose` (for example `bun run lampasctl --verbose resolve`) for per-artifact output.
 
-```bash
-bun run .agents/skills/deploy-custom-jars/scripts/generate-manifests.ts
+## 2. Add, Update, or Remove a Custom JAR
+
+### Add a New Custom JAR
+
+```powershell
+bun run lampasctl add ./path/to/my-custom-mod.jar --side <client|server|both>
+bun run lampasctl validate
 ```
 
----
+`lampasctl add` copies the JAR into `pack/custom/`, writes `pack/mods/<sanitized-filename>.toml` (`[provider] type = "lampas"`), resolves `pack/pack.lock.json`, and rebuilds `manifest/`. Always run `bun run lampasctl validate` afterward.
 
-## 🛠️ Step-by-Step Manual Workflow
+### Update an Existing Custom JAR (Preserve Descriptor ID)
 
-### Step 1: Place the Custom JAR File
+When updating an existing custom artifact, keep its stable descriptor ID in `pack/mods/<artifact-id>.toml`:
 
-Copy the `.jar` binary into the `pack/custom/` directory:
+1. Find the matching descriptor (`[provider] type = "lampas"` and `file = "custom/...jar"`).
+2. Copy the new JAR into `pack/custom/`.
+3. If the filename changed (for example a version bump), update only `name` and `provider.file` in `pack/mods/<artifact-id>.toml` while preserving the file's ID, `side`, `type`, and `notes`. Do **not** run `lampasctl add` on a renamed JAR because it creates a second descriptor ID.
+4. Regenerate and validate:
 
-```bash
-# Example: Copying a custom mod jar
-cp ./my-custom-mod-1.0.0.jar pack/custom/
+   ```powershell
+   bun run lampasctl resolve
+   bun run lampasctl manifest
+   bun run lampasctl validate
+   ```
+
+5. Delete the old JAR from `pack/custom/` only after confirming no descriptor or `pack/pack.lock.json` entry still references it.
+
+### Remove a Custom JAR
+
+```powershell
+bun run lampasctl remove <mod-id>
 ```
 
-Alternatively, use the CLI shortcut which copies the file and creates the TOML definition automatically:
+Then delete the unreferenced JAR from `pack/custom/`, remove any matching `[[hold]]` entry in `pack/pack.toml` (`validate` fails on unmatched holds), and run `bun run lampasctl validate`.
 
-```bash
-bun run lampasctl add ./path/to/my-custom-mod.jar --side both
-```
-
-### Step 2: Define or Verify the Mod TOML
-
-Ensure a corresponding descriptor exists in `pack/mods/<mod-id>.toml`:
-
-```toml
-name = "My Custom Mod"
-side = "both" # Options: "both" | "client" | "server"
-
-[provider]
-type = "lampas"
-file = "custom/my-custom-mod-1.0.0.jar"
-```
-
-#### Side Selection Guidelines:
+### Side Selection Guidelines
 
 - **`side = "both"`**: Synced gameplay mechanics, custom network protocol mods (`lampas-core`), blocks, entities, items.
 - **`side = "client"`**: Client-only visual tweaks, HUD enhancements, GUI mods, sound filters.
 - **`side = "server"`**: Server-side optimization patches, admin tools, logging, dedicated server worldgen.
 
-### Step 3: Resolve Lockfile & Compute Hashes
+## 3. Validation & Manifests
 
-Resolve all descriptors to update `pack/pack.lock.json` with streaming SHA-256 and SHA-512 hashes:
+- `bun run lampasctl validate` verifies `fabric.mod.json` and nested jar-in-jar (`jars`) dependencies/breaks per side, checks Fabric Meta compatibility (`--skip-meta-check` when offline), checks `[[hold]]` / `[[blacklist]]` rules, and validates manifest schemas and protected paths.
+- `bun run lampasctl manifest` uses `[portal] base_url` from `pack/pack.toml` (`https://dev.lampas.town`), writes `manifest/{client-manifest.json,server-manifest.json,release.json}`, and prints a Portal diff against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`). Portal comparison reads use `PACK_DEPLOY_TOKEN` from `.env`/shell (never `PACK_PUBLISH_SECRET`).
+- **Optional local Portal manifests:** Only when testing against a local Portal (`http://localhost:3000`), run `bun run manifest:dual` or `bun run lampasctl manifest --portal http://localhost:3000 --out ./manifest/localhost`.
+- **Optional local sync test:**
 
-```bash
-bun run lampasctl resolve
-```
+  ```powershell
+  bun run lampasctl install --manifest ./manifest/client-manifest.json --target ./test-instance/minecraft --verify full
+  ```
 
-### Step 4: Validate Modpack Integrity
+## 4. Authorization Boundaries
 
-Check Fabric metadata, compatibility constraints, and lockfile consistency:
+Staging, resolving, and validating do not authorize publishing, committing, pushing, or deploying:
 
-```bash
-bun run lampasctl validate
-```
+- **Portal publish & git release:** Follow `lampas-pipeline-release` (`bun run lampasctl publish --portal https://dev.lampas.town` reads `PACK_PUBLISH_SECRET` from `.env`; never print or pass secrets on the CLI unless explicitly required).
+- **Helper script:** `bun run .agents/skills/deploy-custom-jars/scripts/deploy-custom-jar.ts <path-to-jar> --side <client|server|both>` wraps `lampasctl add` and `lampasctl validate` (pass `--dual` only when you also need `manifest/localhost`).
 
-### Step 5: Dual Manifest Generation
-
-Generate release manifests for **both** the local portal instance (`http://localhost:3000`) and the dev cloud portal (`https://dev.lampas.town`):
-
-```bash
-# 1. Generate for localhost:3000
-bun run lampasctl manifest --portal http://localhost:3000 --out ./manifest/localhost
-
-# 2. Generate for https://dev.lampas.town
-bun run lampasctl manifest --portal https://dev.lampas.town --out ./manifest/dev
-
-# 3. Update root manifest/ directory (targeting dev portal)
-bun run lampasctl manifest --portal https://dev.lampas.town --out ./manifest
-```
-
-### Step 6: Verify and Test Local Sync
-
-Test headless installation against a local test instance to ensure the JAR is properly synced:
-
-```bash
-# Test client synchronization
-bun run lampasctl install --manifest ./manifest/client-manifest.json --target ./test-instance/minecraft --verify full
-
-# Test server synchronization
-bun run lampasctl install --manifest ./manifest/server-manifest.json --target ./test-instance/server --verify full
-```
-
-### Step 7: (Optional) Publish to Portal Channels
-
-Publish the release and upload custom JAR blobs to the target portal:
-
-```bash
-# Publish to Local Portal
-bun run lampasctl publish --portal http://localhost:3000 --channel dev --secret "$LOCAL_PORTAL_SECRET"
-
-# Publish to Dev Portal
-bun run lampasctl publish --portal https://dev.lampas.town --channel dev --secret "$DEV_PORTAL_SECRET"
-```
-
----
-
-## 📚 References & Scripts
+## References & Scripts
 
 - [Custom JARs Architecture & Reference](./references/custom-jars-guide.md)
-- [Dual Manifest Generator Script](./scripts/generate-manifests.ts)
 - [Deploy Custom JAR Script](./scripts/deploy-custom-jar.ts)
+- [Dual Manifest Generator Script](./scripts/generate-manifests.ts)

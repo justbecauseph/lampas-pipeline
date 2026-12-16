@@ -6,11 +6,12 @@ This document details how proprietary, in-house, and custom override JARs are ma
 
 ## 1. Provider Specification (`type = "lampas"`)
 
-Unlike third-party mods sourced from Modrinth or CurseForge CDNs, custom JARs are hosted and distributed directly through the **Lampas Portal content-addressed blob CDN** (`/api/v1/blobs/<sha256>`).
+Unlike third-party mods sourced from Modrinth or CurseForge CDNs, custom JARs are hosted and distributed through the **Lampas Portal content-addressed blob route** (`/api/v1/blobs/<sha256>` -> `302` redirect to presigned Railway Bucket GET URL).
 
 ### TOML Definition (`pack/mods/<slug>.toml`)
 
 ```toml
+#:schema ../../schemas/mod.schema.json
 name = "Lampas Overrides"
 side = "both" # "client" | "server" | "both"
 
@@ -19,7 +20,7 @@ type = "lampas"
 file = "custom/lampas2-overrides-1.0.0.jar"
 ```
 
-### Key Properties:
+### Key Properties
 
 - `name`: Display name rendered in the Launcher and client catalog.
 - `side`: Controls which distribution manifests include the mod:
@@ -31,14 +32,14 @@ file = "custom/lampas2-overrides-1.0.0.jar"
 
 ---
 
-## 2. Lockfile Representation (`pack.lock.json`)
+## 2. Lockfile Representation (`pack/pack.lock.json`)
 
 When `lampasctl resolve` runs, the resolver:
 
 1. Locates the physical `.jar` under `pack/custom/`.
-2. Computes the SHA-256 and SHA-512 streaming hashes.
-3. Generates the download URL as `/api/v1/blobs/<sha256>`.
-4. Writes an artifact entry into `pack.lock.json`:
+2. Computes the file size and streaming SHA-1, SHA-256, and SHA-512 hashes.
+3. Generates the relative download path `/api/v1/blobs/<sha256>`.
+4. Writes an artifact entry into `pack/pack.lock.json`:
 
 ```json
 "lampas2-overrides-1_0_0": {
@@ -47,6 +48,7 @@ When `lampasctl resolve` runs, the resolver:
   "side": "both",
   "filename": "lampas2-overrides-1.0.0.jar",
   "size": 130456,
+  "sha1": "9f86d0...",
   "sha256": "3a7c6f...",
   "sha512": "b91e2...",
   "downloadUrl": "/api/v1/blobs/3a7c6f...",
@@ -61,30 +63,28 @@ When `lampasctl resolve` runs, the resolver:
 
 ---
 
-## 3. Dual Manifest Generation
+## 3. Portal URL Precedence & Optional Local Manifests
 
-Because releases can be published to both local development portal instances (`http://localhost:3000`) and the cloud development environment (`https://dev.lampas.town`), manifests must be generated with appropriate base URLs:
+`lampasctl` resolves the Portal base URL in this order:
 
-### Localhost 3000:
+- `manifest`: `--portal` -> `PORTAL_BASE_URL` -> `pack.toml [portal] base_url` (`https://dev.lampas.town`) -> `https://portal.lampas.town`
+- `publish`: `--portal` -> `PACK_PORTAL_URL` -> `pack.toml [portal] base_url`
 
-- Portal URL: `http://localhost:3000`
-- Manifest Output: `manifest/localhost/`
-- Pointers generated:
-  - `clientManifest`: `http://localhost:3000/api/v1/releases/<ver>/client-manifest`
-  - `serverManifest`: `http://localhost:3000/api/v1/releases/<ver>/server-manifest`
-  - Server Resource Pack: `http://localhost:3000/api/v1/blobs/<sha256>`
+Blob URLs inside `client-manifest.json` and `server-manifest.json` stay relative (`/api/v1/blobs/<sha256>`), and `lampasctl deploy`/`start`/`install` or the launcher resolve them against their Portal URL. Only `release.json` and `serverManifest.resourcePack.url` bake in the Portal base URL.
 
-### Dev Portal:
+If you are testing against a local Portal (`http://localhost:3000`) as well as `https://dev.lampas.town`, you can run:
 
-- Portal URL: `https://dev.lampas.town`
-- Manifest Output: `manifest/dev/`
-- Pointers generated:
-  - `clientManifest`: `https://dev.lampas.town/api/v1/releases/<ver>/client-manifest`
-  - `serverManifest`: `https://dev.lampas.town/api/v1/releases/<ver>/server-manifest`
-  - Server Resource Pack: `https://dev.lampas.town/api/v1/blobs/<sha256>`
+```powershell
+bun run manifest:dual
+```
 
 ---
 
-## 4. Portal Blob Publishing
+## 4. Portal Blob Publishing (`lampasctl publish`)
 
-During `lampasctl publish`, all files where `download.provider === "lampas"` have their binary contents extracted, base64 encoded, and uploaded to the portal backend as immutable blobs.
+During `lampasctl publish`:
+
+1. `lampasctl` discovers all `provider = "lampas"` artifacts across `client-manifest.json`, `server-manifest.json`, and `serverManifest.resourcePack`, verifying each file's size and SHA-256 locally.
+2. It sends `POST /api/v1/blobs/prepare` (authenticated with `PACK_PUBLISH_SECRET`) to check which SHA-256 blobs are missing from Railway Bucket.
+3. Only missing blobs are uploaded directly to Railway Bucket via short-lived presigned PUT URLs (raw binary bytes, bounded concurrency, no base64 encoding).
+4. It sends `POST /api/v1/releases/publish` with the release metadata, manifests, and target channels.

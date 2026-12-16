@@ -1,14 +1,17 @@
-# Modrinth Integration Guide & Reference
+# Modrinth & Upstream Integration Reference
 
-This document details how Modrinth mods, shaders, and resource packs are resolved, version-pinned, side-configured, and synchronized in the Lampas Pipeline.
+This document details how Modrinth, CurseForge, and direct-URL artifacts are declared, version-pinned, held/blacklisted, and resolved in the Lampas Pipeline.
 
 ---
 
-## 1. Modrinth Provider Definition (`type = "modrinth"`)
+## 1. Descriptor Formats
 
-In the declarative pack configuration, each Modrinth mod is declared as a small TOML file under `pack/mods/<slug>.toml` (or `pack/shaderpacks/` / `pack/resourcepacks/`).
+Descriptors live under `pack/mods/<id>.toml`, `pack/shaderpacks/<id>.toml`, or `pack/resourcepacks/<id>.toml`.
+
+### Modrinth (`type = "modrinth"`)
 
 ```toml
+#:schema ../../schemas/mod.schema.json
 name = "Sodium"
 side = "client"
 
@@ -18,69 +21,71 @@ project_id = "AANobbMI"
 version_id = "de406c7a"
 ```
 
-### Properties:
+### CurseForge (`type = "curseforge"`)
 
-- `name`: Display name of the mod.
-- `side`: `"client" | "server" | "both"`. Controls manifest inclusion.
-- `type`: (Optional) `"mod" | "shader" | "resourcepack"`. If omitted, defaults to `"mod"`.
-- `provider.type`: Must be `"modrinth"`.
-- `provider.project_id`: 8-character base62 Modrinth project ID or project slug.
-- `provider.version_id`: 8-character base62 Modrinth version ID of the specific build.
+```toml
+#:schema ../../schemas/mod.schema.json
+name = "AppleSkin"
+side = "client"
+
+[provider]
+type = "curseforge"
+project_id = 248787
+file_id = 5604145
+```
+
+### Direct HTTPS JAR (`type = "direct"`)
+
+```toml
+#:schema ../../schemas/mod.schema.json
+name = "Some Mod"
+side = "both"
+
+[provider]
+type = "direct"
+url = "https://example.com/files/some-mod-1.0.jar"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+filename = "some-mod-1.0.jar"
+size = 123456
+```
+
+- `resolve` downloads direct artifacts once, verifies `sha256` (and `size`/`sha1` if present), records real `size`, `sha1`, and `sha512`, and caches them under `.lampas/cache/sha256/`.
+- `check-updates` skips `direct` artifacts.
 
 ---
 
 ## 2. Version Pinning Syntax Supported by `lampasctl add`
 
-`lampasctl add` supports several convenient ways to pin a specific upstream version:
-
 | Method                                | Example Command                                                               | Notes                                                            |
 | :------------------------------------ | :---------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| **Inline `@` syntax**                 | `bun run lampasctl add appleskin@2.5.1`                                       | Pinned to version 2.5.1                                          |
-| **Inline `:` syntax**                 | `bun run lampasctl add iris:1.7.0`                                            | Pinned to version 1.7.0                                          |
-| **Inline `==` syntax**                | `bun run lampasctl add ferritecore==6.0.1`                                    | Pinned to version 6.0.1                                          |
-| **Version Flag (`-v` / `--version`)** | `bun run lampasctl add sodium -v 0.5.11`                                      | Pinned to version string or Modrinth version ID                  |
+| **Inline `@` syntax**                 | `bun run lampasctl add appleskin@2.5.1`                                       | Pinned to version `2.5.1`                                        |
+| **Inline `:` syntax**                 | `bun run lampasctl add iris:1.7.0`                                            | Pinned to version `1.7.0`                                        |
+| **Inline `==` syntax**                | `bun run lampasctl add ferritecore==6.0.1`                                    | Pinned to version `6.0.1`                                        |
+| **Version Flag (`-v` / `--version`)** | `bun run lampasctl add sodium -v 0.6.13`                                      | Modrinth version string/ID or numeric CurseForge file ID         |
 | **Direct Version URL**                | `bun run lampasctl add https://modrinth.com/version/v9e8X1z`                  | Auto-detects project ID and version ID                           |
-| **Project Version URL**               | `bun run lampasctl add https://modrinth.com/mod/sodium/version/mc1.21-0.5.11` | Auto-extracts slug and version number                            |
+| **Project Version URL**               | `bun run lampasctl add https://modrinth.com/mod/sodium/version/mc26.2-0.6.13` | Auto-extracts slug and version number                            |
 | **Omitted Version**                   | `bun run lampasctl add sodium`                                                | Resolves latest compatible release for Minecraft 26.2 and Fabric |
 
 ---
 
-## 3. Side Detection & Target Directories
+## 3. Side Detection & Resource Pack Wiring
 
-When `--side` is omitted, `lampasctl` inspects the project's metadata returned by the Modrinth API:
+When `--side` is omitted on a Modrinth add, `lampasctl` inspects Modrinth metadata:
 
-- If `server_side == "unsupported"` -> side becomes `client`.
-- If `client_side == "unsupported"` -> side becomes `server`.
-- Otherwise -> side defaults to `both`.
+- `server_side == "unsupported"` -> `client`
+- `client_side == "unsupported"` -> `server`
+- Otherwise -> `both`
 
-### Non-Mod Artifact Types:
+Shaders (`pack/shaderpacks/*.toml`) and resource packs (`pack/resourcepacks/*.toml`) are forced to `side = "client"`.
 
-- **Shaders (`project_type == "shader"`)**:
-  - Saved to `pack/shaderpacks/<slug>.toml`
-  - Side is forced to `client`
-  - Resolved to `shaderpacks/<filename>.zip`
-- **Resource Packs (`project_type == "resourcepack"`)**:
-  - Saved to `pack/resourcepacks/<slug>.toml`
-  - Side is forced to `client`
-  - Resolved to `resourcepacks/<filename>.zip`
+Resource packs must have a single delivery owner in `pack/pack.toml`:
+
+- **Launcher-managed:** listed in `[launcher.resourcepacks].required` (order matters: base packs before extensions).
+- **Server-enforced:** referenced by `[server.resourcepack].artifact` (excluded from `files[]`). `lampasctl validate` rejects any artifact listed in both.
 
 ---
 
-## 4. Transitive Dependency Resolution
+## 4. Holds (`[[hold]]`) vs. Blacklists (`[[blacklist]]`) in `pack/pack.toml`
 
-When `lampasctl add` executes:
-
-1. It inspects the `dependencies` array on the chosen Modrinth version object.
-2. For each dependency marked `dependency_type === "required"`:
-   - It checks whether the dependency already exists in `pack/mods/`.
-   - If not installed, it recursively triggers `addMod` to fetch and configure the missing dependency matching the same target side.
-
----
-
-## 5. Lockfile and CDN Direct Streaming
-
-During `lampasctl resolve`:
-
-- Modrinth files are verified using SHA-512 / SHA-1 hashes directly from the Modrinth API.
-- Download URLs point to original Modrinth CDN edge nodes (e.g. `https://cdn.modrinth.com/data/...`).
-- Manifest files stream binaries directly from the CDN with zero load on the Lampas Portal backend.
+- Use `[[hold]]` (`mod_id`, `reason`) to keep an installed descriptor pinned at its current version. `check-updates` skips it and `--force` does not release it. `mod_id` must match the exact case-sensitive descriptor basename.
+- Use `[[blacklist]]` (`scope = "mod_id" | "project_id" | "version_id"`, `provider`, `id`, `reason`) to block unwanted upstream projects or releases. `validate` rejects any installed descriptor or lock entry matching a blacklist rule.
