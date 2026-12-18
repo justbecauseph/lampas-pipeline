@@ -134,6 +134,86 @@ describe("schemas and IDE validation configuration", () => {
     ]);
   });
 
+  test("mod, artifact-definition, pack-lock, and pack-manifest schemas constrain optional to client mods", () => {
+    for (const file of ["mod.schema.json", "artifact-definition.schema.json"]) {
+      const schema = JSON.parse(fs.readFileSync(path.join(schemasDir, file), "utf-8"));
+      expect(schema.properties.optional).toMatchObject({ type: "boolean", default: false });
+      expect(schema.required).not.toContain("optional");
+      expect(schema.allOf).toEqual(
+        expect.arrayContaining([
+          {
+            if: {
+              properties: { optional: { const: true } },
+              required: ["optional"],
+            },
+            then: {
+              properties: {
+                side: { const: "client" },
+                type: { const: "mod" },
+              },
+            },
+          },
+          {
+            if: {
+              properties: { type: { enum: ["shader", "resourcepack"] } },
+              required: ["type"],
+            },
+            then: {
+              not: {
+                required: ["optional"],
+              },
+            },
+          },
+        ]),
+      );
+    }
+
+    const lockSchema = JSON.parse(
+      fs.readFileSync(path.join(schemasDir, "pack-lock.schema.json"), "utf-8"),
+    );
+    const lockArtifact = lockSchema.properties.artifacts.additionalProperties;
+    expect(lockArtifact.properties.optional).toMatchObject({ type: "boolean" });
+    expect(lockArtifact.required).not.toContain("optional");
+    expect(lockArtifact.allOf).toEqual(
+      expect.arrayContaining([
+        {
+          if: {
+            properties: { optional: { const: true } },
+            required: ["optional"],
+          },
+          then: {
+            properties: {
+              side: { const: "client" },
+              artifactType: { const: "mod" },
+            },
+          },
+        },
+      ]),
+    );
+
+    const manifestSchema = JSON.parse(
+      fs.readFileSync(path.join(schemasDir, "pack-manifest.schema.json"), "utf-8"),
+    );
+    const modItem = manifestSchema.properties.mods.items;
+    expect(modItem.properties.optional).toMatchObject({ type: "boolean" });
+    expect(modItem.required).not.toContain("optional");
+    expect(modItem.allOf).toEqual(
+      expect.arrayContaining([
+        {
+          if: {
+            properties: { optional: { const: true } },
+            required: ["optional"],
+          },
+          then: {
+            properties: {
+              side: { const: "client" },
+            },
+          },
+        },
+      ]),
+    );
+  });
+
   test(".vscode/settings.json maps all schemas to appropriate file patterns", () => {
     expect(fs.existsSync(vscodeSettingsPath)).toBe(true);
     const settings = JSON.parse(fs.readFileSync(vscodeSettingsPath, "utf-8"));

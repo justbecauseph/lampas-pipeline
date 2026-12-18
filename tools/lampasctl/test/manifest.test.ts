@@ -2145,3 +2145,218 @@ ${serverBlock}
     }
   });
 });
+
+describe("optional client mods in manifests", () => {
+  const basePackToml = [
+    "[pack]",
+    'name = "Lampas 2"',
+    'version = "2.8.0"',
+    'minecraft = "26.2"',
+    "",
+    "[loader]",
+    'type = "fabric"',
+    'version = "0.19.3"',
+    "",
+  ].join("\n");
+
+  test("emits optional: true only for optional client mods and false for required mods, shaders, and resourcepacks while keeping MANAGED policy", async () => {
+    const artifacts = {
+      "opt-client-mod": {
+        id: "opt-client-mod",
+        name: "Optional Client Mod",
+        side: "client",
+        optional: true,
+        filename: "opt-client-mod.jar",
+        size: 1000,
+        sha256: "1".repeat(64),
+        downloadUrl: "https://cdn.example.com/opt-client-mod.jar",
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "modrinth", projectId: "opt1", versionId: "v1" },
+      },
+      "req-client-mod": {
+        id: "req-client-mod",
+        name: "Required Client Mod",
+        side: "client",
+        filename: "req-client-mod.jar",
+        size: 2000,
+        sha256: "2".repeat(64),
+        downloadUrl: "https://cdn.example.com/req-client-mod.jar",
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "modrinth", projectId: "req1", versionId: "v2" },
+      },
+      "both-mod": {
+        id: "both-mod",
+        name: "Both Mod",
+        side: "both",
+        filename: "both-mod.jar",
+        size: 3000,
+        sha256: "3".repeat(64),
+        downloadUrl: "https://cdn.example.com/both-mod.jar",
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "modrinth", projectId: "both1", versionId: "v3" },
+      },
+      "server-mod": {
+        id: "server-mod",
+        name: "Server Mod",
+        side: "server",
+        filename: "server-mod.jar",
+        size: 4000,
+        sha256: "4".repeat(64),
+        downloadUrl: "https://cdn.example.com/server-mod.jar",
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "modrinth", projectId: "srv1", versionId: "v4" },
+      },
+      "my-shader": {
+        id: "my-shader",
+        name: "My Shader",
+        side: "client",
+        filename: "my-shader.zip",
+        size: 5000,
+        sha256: "5".repeat(64),
+        downloadUrl: "https://cdn.example.com/my-shader.zip",
+        artifactType: "shader",
+        targetDir: "shaderpacks",
+        provider: { type: "modrinth", projectId: "shd1", versionId: "v5" },
+      },
+      "my-rp": {
+        id: "my-rp",
+        name: "My Resource Pack",
+        side: "client",
+        filename: "my-rp.zip",
+        size: 6000,
+        sha256: "6".repeat(64),
+        downloadUrl: "https://cdn.example.com/my-rp.zip",
+        artifactType: "resourcepack",
+        targetDir: "resourcepacks",
+        provider: { type: "modrinth", projectId: "rp1", versionId: "v6" },
+      },
+    };
+
+    const fixture = setupFixture({ packTomlContent: basePackToml, lockArtifacts: artifacts });
+    try {
+      const result = await buildManifests({
+        packDir: fixture.packDir,
+        lockFile: fixture.lockFile,
+        outDir: fixture.outDir,
+      });
+
+      const byId = new Map(result.clientManifest.mods!.map((m) => [m.id, m]));
+      expect(byId.get("opt-client-mod")?.optional).toBe(true);
+      expect(byId.get("req-client-mod")?.optional).toBe(false);
+      expect(byId.get("both-mod")?.optional).toBe(false);
+      expect(byId.get("my-shader")?.optional).toBe(false);
+      expect(byId.get("my-rp")?.optional).toBe(false);
+      expect(byId.has("server-mod")).toBe(false);
+
+      // Every mod/shader/resourcepack file keeps policy = "MANAGED"
+      const fileByPath = new Map(result.clientManifest.files.map((f) => [f.path, f]));
+      expect(fileByPath.get("mods/opt-client-mod.jar")?.policy).toBe("MANAGED");
+      expect(fileByPath.get("mods/req-client-mod.jar")?.policy).toBe("MANAGED");
+      expect(fileByPath.get("mods/both-mod.jar")?.policy).toBe("MANAGED");
+      expect(fileByPath.get("shaderpacks/my-shader.zip")?.policy).toBe("MANAGED");
+      expect(fileByPath.get("resourcepacks/my-rp.zip")?.policy).toBe("MANAGED");
+
+      // Server manifest catalog entries all have optional: false
+      const srvById = new Map(result.serverManifest.mods!.map((m) => [m.id, m]));
+      expect(srvById.get("both-mod")?.optional).toBe(false);
+      expect(srvById.get("server-mod")?.optional).toBe(false);
+    } finally {
+      fs.rmSync(fixture.dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects optional: true in pack.lock.json on non-client or non-mod artifacts", async () => {
+    const badCases: Array<{ name: string; artifact: Record<string, unknown>; expected: string }> = [
+      {
+        name: "both mod",
+        artifact: {
+          id: "bad-both",
+          name: "Bad Both",
+          side: "both",
+          optional: true,
+          filename: "bad-both.jar",
+          size: 100,
+          sha256: "a".repeat(64),
+          downloadUrl: "https://cdn.example.com/bad-both.jar",
+          artifactType: "mod",
+          targetDir: "mods",
+          provider: { type: "modrinth", projectId: "p1", versionId: "v1" },
+        },
+        expected: "only valid when side is 'client'",
+      },
+      {
+        name: "server mod",
+        artifact: {
+          id: "bad-server",
+          name: "Bad Server",
+          side: "server",
+          optional: true,
+          filename: "bad-server.jar",
+          size: 100,
+          sha256: "b".repeat(64),
+          downloadUrl: "https://cdn.example.com/bad-server.jar",
+          artifactType: "mod",
+          targetDir: "mods",
+          provider: { type: "modrinth", projectId: "p2", versionId: "v2" },
+        },
+        expected: "only valid when side is 'client'",
+      },
+      {
+        name: "shaderpack",
+        artifact: {
+          id: "bad-shader",
+          name: "Bad Shader",
+          side: "client",
+          optional: true,
+          filename: "bad-shader.zip",
+          size: 100,
+          sha256: "c".repeat(64),
+          downloadUrl: "https://cdn.example.com/bad-shader.zip",
+          artifactType: "shader",
+          targetDir: "shaderpacks",
+          provider: { type: "modrinth", projectId: "p3", versionId: "v3" },
+        },
+        expected: "only valid for mods",
+      },
+      {
+        name: "resourcepack",
+        artifact: {
+          id: "bad-rp",
+          name: "Bad RP",
+          side: "client",
+          optional: true,
+          filename: "bad-rp.zip",
+          size: 100,
+          sha256: "d".repeat(64),
+          downloadUrl: "https://cdn.example.com/bad-rp.zip",
+          artifactType: "resourcepack",
+          targetDir: "resourcepacks",
+          provider: { type: "modrinth", projectId: "p4", versionId: "v4" },
+        },
+        expected: "only valid for mods",
+      },
+    ];
+
+    for (const { artifact, expected } of badCases) {
+      const fixture = setupFixture({
+        packTomlContent: basePackToml,
+        lockArtifacts: { [artifact.id as string]: artifact },
+      });
+      try {
+        await expect(
+          buildManifests({
+            packDir: fixture.packDir,
+            lockFile: fixture.lockFile,
+            outDir: fixture.outDir,
+          }),
+        ).rejects.toThrow(expected);
+      } finally {
+        fs.rmSync(fixture.dir, { recursive: true, force: true });
+      }
+    }
+  });
+});

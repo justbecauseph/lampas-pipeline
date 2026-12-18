@@ -3,6 +3,17 @@
 All notable changes to the `lampasctl` command-line distribution tool are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-18
+
+### Added
+
+- Optional client mod support (`optional = true` on `pack/mods/*.toml` descriptors with `side = "client"`):
+  - `schemas/mod.schema.json`, `schemas/artifact-definition.schema.json`, `schemas/pack-lock.schema.json`, and `schemas/pack-manifest.schema.json` define `optional?: boolean` and reject `optional: true` on non-client or non-mod entries (and disallow `optional` on shaderpack and resourcepack descriptors).
+  - `resolve` validates descriptor `optional` rules and persists `optional: true` in `pack.lock.json` when enabled.
+  - `manifest` emits `optional: boolean` on every `mods[]` catalog entry (`true` only for optional client mods; `false` for `both` mods, required client mods, shaderpacks, and resourcepacks) while keeping `files[].policy = "MANAGED"`.
+  - `validate` rejects invalid `optional` fields on descriptors and lock entries, detects descriptor-to-lock `optional` pin drift, validates `mods[].optional` in `manifest-rules.ts`, and fails if any required client mod (`side = "both"` or non-optional `side = "client"`) hard-depends on an `optional = true` mod in `fabric.mod.json`.
+  - `add --optional` marks a newly added client mod descriptor as `optional = true` (rejected without `--side client` or for non-mod artifacts).
+
 ## [1.11.0] - 2026-12-18
 
 ### Added

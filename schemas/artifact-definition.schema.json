@@ -21,6 +21,11 @@
       "default": "mod",
       "description": "Artifact category: 'mod' (Fabric mod JAR), 'shader' (Iris shaderpack), or 'resourcepack' (asset zip)."
     },
+    "optional": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether players may disable this client-only mod in the launcher. Valid only when side is 'client' and type is 'mod' (or omitted); not allowed on shaderpacks or resourcepacks."
+    },
     "notes": {
       "type": "string",
       "description": "Author notes or rationale."
@@ -95,5 +100,30 @@
         }
       ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "optional": { "const": true } },
+        "required": ["optional"]
+      },
+      "then": {
+        "properties": {
+          "side": { "const": "client" },
+          "type": { "const": "mod" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "enum": ["shader", "resourcepack"] } },
+        "required": ["type"]
+      },
+      "then": {
+        "not": {
+          "required": ["optional"]
+        }
+      }
+    }
+  ]
 }

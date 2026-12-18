@@ -102,8 +102,25 @@
           },
           "sourceUrl": {
             "type": "string"
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Whether players may disable this client-only mod in the launcher. Valid only when side is 'client'."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "optional": { "const": true } },
+              "required": ["optional"]
+            },
+            "then": {
+              "properties": {
+                "side": { "const": "client" }
+              }
+            }
+          }
+        ]
       }
     },
     "files": {

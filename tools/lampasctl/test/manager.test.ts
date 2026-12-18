@@ -567,3 +567,127 @@ describe("direct URL add", () => {
     expect(requests).toHaveLength(0);
   });
 });
+
+describe("add --optional validation", () => {
+  test("writes optional = true for Modrinth, direct URL, and local jar mods when side is client", async () => {
+    const { dir, packDir } = createPackFixture();
+    try {
+      // 1. Modrinth client mod
+      setupModrinthFetchMock();
+      await addMod({
+        packDir,
+        query: "entity-model-features",
+        side: "client",
+        optional: true,
+        depth: 1,
+      });
+      const mrDef = parseTomlFile<ModDefinition>(
+        path.join(packDir, "mods", "entity-model-features.toml"),
+      );
+      expect(mrDef.side).toBe("client");
+      expect(mrDef.optional).toBe(true);
+
+      // 2. Local .jar client mod
+      const localJarPath = path.join(dir, "local-opt-mod.jar");
+      fs.writeFileSync(localJarPath, "fake-jar-bytes");
+      await addMod({
+        packDir,
+        query: localJarPath,
+        side: "client",
+        optional: true,
+        depth: 1,
+      });
+      const localDef = parseTomlFile<ModDefinition>(
+        path.join(packDir, "mods", "local-opt-mod.toml"),
+      );
+      expect(localDef.side).toBe("client");
+      expect(localDef.optional).toBe(true);
+
+      // 3. Direct URL client mod
+      const directJar = Buffer.from(
+        fflate.zipSync({
+          "fabric.mod.json": new TextEncoder().encode(
+            JSON.stringify({
+              schemaVersion: 1,
+              id: "direct_opt",
+              version: "1.0.0",
+              name: "Direct Opt",
+            }),
+          ),
+        }),
+      );
+      const directUrl = "https://files.example.com/dl/direct-opt-1.0.0.jar";
+      globalThis.fetch = (async () =>
+        new Response(directJar, { status: 200 })) as unknown as typeof fetch;
+      await addMod({
+        packDir,
+        query: directUrl,
+        side: "client",
+        optional: true,
+        depth: 1,
+      });
+      const directDef = parseTomlFile<ModDefinition>(path.join(packDir, "mods", "direct_opt.toml"));
+      expect(directDef.side).toBe("client");
+      expect(directDef.optional).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects --optional without --side client before any network request", async () => {
+    const { dir, packDir } = createPackFixture();
+    const requests: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
+      requests.push(
+        typeof input === "string" || input instanceof URL ? input.toString() : input.url,
+      );
+      throw new Error("unexpected fetch");
+    }) as typeof fetch;
+
+    try {
+      for (const side of [undefined, "both", "server"] as const) {
+        await expect(
+          addMod({
+            packDir,
+            query: "entity-model-features",
+            side,
+            optional: true,
+            depth: 1,
+          }),
+        ).rejects.toThrow("--optional is only allowed with --side client.");
+      }
+      expect(requests).toHaveLength(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects --optional for Modrinth shaderpack and resourcepack projects", async () => {
+    const { dir, packDir } = createPackFixture();
+    try {
+      for (const projectType of ["shader", "resourcepack"] as const) {
+        globalThis.fetch = (async () =>
+          Response.json({
+            id: "proj1",
+            slug: `test-${projectType}`,
+            title: `Test ${projectType}`,
+            project_type: projectType,
+            client_side: "required",
+            server_side: "unsupported",
+          })) as unknown as typeof fetch;
+
+        await expect(
+          addMod({
+            packDir,
+            query: `test-${projectType}`,
+            side: "client",
+            optional: true,
+            depth: 1,
+          }),
+        ).rejects.toThrow(`--optional is only allowed for mod artifacts (got '${projectType}'`);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -501,3 +501,133 @@ describe("direct provider resolution", () => {
     }
   });
 });
+
+describe("optional descriptor resolution", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test("persists optional: true in pack.lock.json for client mods and omits it when false or unset", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-opt-resolver-"));
+    const packDir = path.join(dir, "pack");
+    const modsDir = path.join(packDir, "mods");
+    fs.mkdirSync(modsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(packDir, "pack.toml"),
+      `[pack]\nname = "Opt Resolve"\nversion = "1.0.0"\nminecraft = "26.2"\n[loader]\ntype = "fabric"\nversion = "0.19.3"\n`,
+    );
+    fs.writeFileSync(
+      path.join(modsDir, "opt-client.toml"),
+      `name = "Opt Client"\nside = "client"\noptional = true\n[provider]\ntype = "modrinth"\nproject_id = "p1"\nversion_id = "v1"\n`,
+    );
+    fs.writeFileSync(
+      path.join(modsDir, "req-client.toml"),
+      `name = "Req Client"\nside = "client"\noptional = false\n[provider]\ntype = "modrinth"\nproject_id = "p2"\nversion_id = "v2"\n`,
+    );
+
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = new URL(
+        typeof input === "string" || input instanceof URL ? input.toString() : input.url,
+      );
+      if (url.pathname.endsWith("/versions")) {
+        return Response.json([
+          {
+            id: "v1",
+            project_id: "p1",
+            name: "1.0",
+            version_number: "1.0",
+            game_versions: ["26.2"],
+            loaders: ["fabric"],
+            files: [
+              {
+                hashes: { sha1: "1".repeat(40), sha256: "2".repeat(64), sha512: "3".repeat(128) },
+                url: "https://cdn.example/opt-client.jar",
+                filename: "opt-client.jar",
+                primary: true,
+                size: 512,
+              },
+            ],
+          },
+          {
+            id: "v2",
+            project_id: "p2",
+            name: "1.0",
+            version_number: "1.0",
+            game_versions: ["26.2"],
+            loaders: ["fabric"],
+            files: [
+              {
+                hashes: { sha1: "4".repeat(40), sha256: "5".repeat(64), sha512: "6".repeat(128) },
+                url: "https://cdn.example/req-client.jar",
+                filename: "req-client.jar",
+                primary: true,
+                size: 512,
+              },
+            ],
+          },
+        ]);
+      }
+      if (url.pathname.endsWith("/projects")) {
+        return Response.json([]);
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const lock = await resolvePack({ packDir, lockFile: path.join(packDir, "pack.lock.json") });
+      expect(lock.artifacts["opt-client"].optional).toBe(true);
+      expect(lock.artifacts["req-client"].optional).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects optional = true on both/server mods and shaderpacks before any network request", async () => {
+    const cases = [
+      {
+        dirName: "mods",
+        fileName: "bad-both.toml",
+        content: `name = "Bad Both"\nside = "both"\noptional = true\n[provider]\ntype = "modrinth"\nproject_id = "p1"\nversion_id = "v1"\n`,
+        expected: "'optional = true' is only valid when side is 'client'",
+      },
+      {
+        dirName: "mods",
+        fileName: "bad-server.toml",
+        content: `name = "Bad Server"\nside = "server"\noptional = true\n[provider]\ntype = "modrinth"\nproject_id = "p2"\nversion_id = "v2"\n`,
+        expected: "'optional = true' is only valid when side is 'client'",
+      },
+      {
+        dirName: "shaderpacks",
+        fileName: "bad-shader.toml",
+        content: `name = "Bad Shader"\nside = "client"\ntype = "shader"\noptional = true\n[provider]\ntype = "modrinth"\nproject_id = "p3"\nversion_id = "v3"\n`,
+        expected: "'optional' is only allowed on mod descriptors",
+      },
+    ];
+
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls++;
+      throw new Error("unexpected fetch");
+    }) as unknown as typeof fetch;
+
+    for (const c of cases) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-opt-resolver-bad-"));
+      const packDir = path.join(dir, "pack");
+      fs.mkdirSync(path.join(packDir, c.dirName), { recursive: true });
+      fs.writeFileSync(
+        path.join(packDir, "pack.toml"),
+        `[pack]\nname = "Bad"\nversion = "1.0.0"\nminecraft = "26.2"\n[loader]\ntype = "fabric"\nversion = "0.19.3"\n`,
+      );
+      fs.writeFileSync(path.join(packDir, c.dirName, c.fileName), c.content);
+      try {
+        await expect(
+          resolvePack({ packDir, lockFile: path.join(packDir, "pack.lock.json") }),
+        ).rejects.toThrow(c.expected);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    expect(fetchCalls).toBe(0);
+  });
+});

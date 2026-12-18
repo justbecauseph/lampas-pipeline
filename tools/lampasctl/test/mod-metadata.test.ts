@@ -677,4 +677,190 @@ describe("validate reads fabric.mod.json from lockfile artifacts", () => {
       pack.cleanup();
     }
   });
+
+  test("fails when a required mod hard-depends on an optional client mod", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-opt-dep-test-"));
+    const packDir = path.join(dir, "pack");
+    fs.mkdirSync(path.join(packDir, "mods"), { recursive: true });
+    fs.mkdirSync(path.join(packDir, "custom"), { recursive: true });
+    fs.writeFileSync(
+      path.join(packDir, "pack.toml"),
+      `[pack]\nname = "Opt Dep Test"\nversion = "2.0.0"\nminecraft = "26.2"\n\n[loader]\ntype = "fabric"\nversion = "0.19.5"\n`,
+      "utf-8",
+    );
+
+    const optLibBytes = jarBytes(modJson({ id: "optlib", version: "1.2.0" }));
+    const reqBothBytes = jarBytes(
+      modJson({ id: "reqmod", version: "1.0.0", depends: { optlib: ">=1.0.0" } }),
+    );
+    const entries = [
+      {
+        id: "optlib",
+        side: "client" as const,
+        optional: true,
+        filename: "optlib.jar",
+        bytes: optLibBytes,
+      },
+      {
+        id: "reqmod",
+        side: "both" as const,
+        optional: false,
+        filename: "reqmod.jar",
+        bytes: reqBothBytes,
+      },
+    ];
+    const artifacts: Record<string, unknown> = {};
+    for (const e of entries) {
+      fs.writeFileSync(path.join(packDir, "custom", e.filename), e.bytes);
+      fs.writeFileSync(
+        path.join(packDir, "mods", `${e.id}.toml`),
+        `name = "${e.id}"\nside = "${e.side}"\n${e.optional ? "optional = true\n" : ""}\n[provider]\ntype = "lampas"\nfile = "custom/${e.filename}"\n`,
+        "utf-8",
+      );
+      const sha256 = createHash("sha256").update(e.bytes).digest("hex");
+      artifacts[e.id] = {
+        id: e.id,
+        name: e.id,
+        side: e.side,
+        ...(e.optional ? { optional: true } : {}),
+        filename: e.filename,
+        size: e.bytes.length,
+        sha256,
+        downloadUrl: `/api/v1/blobs/${sha256}`,
+        artifactType: "mod",
+        targetDir: "mods",
+        provider: { type: "lampas", file: `custom/${e.filename}` },
+      };
+    }
+
+    const lockFile = path.join(packDir, "pack.lock.json");
+    fs.writeFileSync(
+      lockFile,
+      JSON.stringify(
+        {
+          schema: 1,
+          packName: "Opt Dep Test",
+          packVersion: "2.0.0",
+          minecraft: "26.2",
+          loader: { type: "fabric", version: "0.19.5" },
+          updated: "2026-12-18T00:00:00.000Z",
+          artifacts,
+        },
+        null,
+        2,
+      ),
+      "utf-8",
+    );
+
+    try {
+      const { passed, messages } = await capture(packDir, lockFile);
+      expect(passed).toBe(false);
+      expect(
+        messages.some(
+          (m) =>
+            m.includes("[Required Depends On Optional]") &&
+            m.includes("reqmod 1.0.0") &&
+            m.includes("optlib >=1.0.0"),
+        ),
+      ).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("required-depends-on-optional mod metadata rules", () => {
+  function optJar(
+    source: string,
+    fields: Record<string, unknown>,
+    nested: Record<string, Uint8Array> = {},
+  ): ModJarNode {
+    return { ...inlineJar(source, fields, nested), optional: true };
+  }
+
+  test("rejects a required client or both mod depending on an optional mod (top-level or nested)", () => {
+    const directReport = analyzeModSet(
+      "client",
+      [
+        inlineJar("required-ui.jar", {
+          id: "required_ui",
+          version: "1.0.0",
+          depends: { opt_lib: ">=1.0.0" },
+        }),
+        optJar("opt-lib.jar", { id: "opt_lib", version: "1.5.0" }),
+      ],
+      BUILTINS,
+    );
+    expect(directReport.issues).toHaveLength(1);
+    expect(directReport.issues[0].kind).toBe("required-depends-on-optional");
+    expect(directReport.issues[0].message).toContain("required_ui 1.0.0");
+    expect(directReport.issues[0].message).toContain("opt_lib >=1.0.0");
+    expect(directReport.issues[0].message).toContain("opt_lib 1.5.0 (mods/opt-lib.jar)");
+
+    const nestedReport = analyzeModSet(
+      "client",
+      [
+        inlineJar("required-core.jar", {
+          id: "required_core",
+          version: "1.0.0",
+          depends: { nested_dep: "*" },
+        }),
+        optJar(
+          "opt-bundle.jar",
+          {
+            id: "opt_bundle",
+            version: "1.0.0",
+            jars: [{ file: "META-INF/jars/nested.jar" }],
+          },
+          { "META-INF/jars/nested.jar": jarBytes(modJson({ id: "nested_dep", version: "2.0.0" })) },
+        ),
+      ],
+      BUILTINS,
+    );
+    expect(nestedReport.issues).toHaveLength(1);
+    expect(nestedReport.issues[0].kind).toBe("required-depends-on-optional");
+    expect(nestedReport.issues[0].message).toContain("nested_dep 2.0.0");
+  });
+
+  test("allows optional mods depending on other optional mods or required mods", () => {
+    const report = analyzeModSet(
+      "client",
+      [
+        inlineJar("core-lib.jar", { id: "core_lib", version: "1.0.0" }),
+        optJar("opt-base.jar", {
+          id: "opt_base",
+          version: "1.0.0",
+          depends: { core_lib: "*" },
+        }),
+        optJar("opt-addon.jar", {
+          id: "opt_addon",
+          version: "1.0.0",
+          depends: { opt_base: ">=1.0.0" },
+        }),
+      ],
+      BUILTINS,
+    );
+    expect(report.issues).toEqual([]);
+  });
+
+  test("allows a required mod when a required jar also provides a satisfying nested copy", () => {
+    const report = analyzeModSet(
+      "client",
+      [
+        inlineJar(
+          "required-host.jar",
+          {
+            id: "required_host",
+            version: "1.0.0",
+            depends: { shared_lib: ">=1.0.0" },
+            jars: [{ file: "META-INF/jars/shared.jar" }],
+          },
+          { "META-INF/jars/shared.jar": jarBytes(modJson({ id: "shared_lib", version: "1.1.0" })) },
+        ),
+        optJar("opt-shared.jar", { id: "shared_lib", version: "1.2.0" }),
+      ],
+      BUILTINS,
+    );
+    expect(report.issues).toEqual([]);
+  });
 });

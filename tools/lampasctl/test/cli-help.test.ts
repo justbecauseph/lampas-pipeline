@@ -30,6 +30,12 @@ describe("lampasctl subcommand --help handling (#248)", () => {
     const helpSub = parseArgs(["help", "publish"]);
     expect(helpSub.command).toBe("help");
     expect(helpSub.positional).toEqual(["publish"]);
+
+    const addOptional = parseArgs(["add", "--optional", "appleskin", "--side", "client"]);
+    expect(addOptional.command).toBe("add");
+    expect(addOptional.flags.optional).toBe("true");
+    expect(addOptional.flags.side).toBe("client");
+    expect(addOptional.positional).toEqual(["appleskin"]);
   });
 
   test("subcommands with --help and -h print usage and exit 0 without executing side effects", () => {

@@ -43,12 +43,15 @@ export interface ModJarNode {
   /** An unreadable jar, or a fabric.mod.json that Fabric Loader's parser rejects. */
   error?: string;
   children: ModJarNode[];
+  /** True when the pack descriptor marks this client-side mod as optional. */
+  optional?: boolean;
 }
 
 export type ModMetadataIssueKind =
   | "duplicate"
   | "missing-dependency"
   | "unsatisfied-dependency"
+  | "required-depends-on-optional"
   | "breaks"
   | "invalid-metadata";
 
@@ -251,6 +254,23 @@ interface LoadedMod {
   source: string;
   /** The jar this one is nested in; undefined for a jar in mods/. */
   parent?: LoadedMod;
+  /** True when the top-level jar containing this mod is marked optional in the pack. */
+  rootOptional: boolean;
+}
+
+interface InternalDependencyIssue {
+  kind: "missing-dependency" | "unsatisfied-dependency";
+  message: string;
+  ownerLabel?: string;
+  depId?: string;
+  ruleLabel?: string;
+}
+
+interface InternalModSetResult {
+  report: ModSetReport;
+  loaded: LoadedMod[];
+  envDisabled: Map<string, FabricVersion[]>;
+  dependencyIssues: InternalDependencyIssue[];
 }
 
 interface Candidate {
@@ -298,17 +318,18 @@ const LOADER_MOD_ID = "fabricloader";
  * Reports duplicate top-level mod IDs (including `provides`), `depends` that no loadable copy satisfies
  * and `breaks` that match a mod that must load.
  */
-export function analyzeModSet(
+function analyzeModSetInternal(
   side: ModSide,
   jars: ModJarNode[],
   builtins: Record<string, string>,
-): ModSetReport {
+): InternalModSetResult {
   const issues: ModMetadataIssue[] = [];
+  const dependencyIssues: InternalDependencyIssue[] = [];
   const loaded: LoadedMod[] = [];
   // Mods skipped for this side, by ID. Their nested jars are not scanned (ModDiscoverer).
   const envDisabled = new Map<string, FabricVersion[]>();
 
-  const visit = (node: ModJarNode, parent?: LoadedMod) => {
+  const visit = (node: ModJarNode, parent?: LoadedMod, rootOptional = false) => {
     if (node.error) {
       issues.push({ kind: "invalid-metadata", message: `${node.source}: ${node.error}` });
       return;
@@ -318,9 +339,15 @@ export function analyzeModSet(
       envDisabled.set(node.mod.id, [...(envDisabled.get(node.mod.id) ?? []), node.mod.version]);
       return;
     }
-    const entry: LoadedMod = { mod: node.mod, source: node.source, parent };
+    const isOptional = parent ? rootOptional : node.optional === true;
+    const entry: LoadedMod = {
+      mod: node.mod,
+      source: node.source,
+      parent,
+      rootOptional: isOptional,
+    };
     loaded.push(entry);
-    for (const child of node.children) visit(child, entry);
+    for (const child of node.children) visit(child, entry, isOptional);
   };
   for (const jar of jars) visit(jar);
 
@@ -450,22 +477,38 @@ export function analyzeModSet(
       if (found.length === 0) {
         if (softened(rule)) continue;
         const unloadable = describeExcluded(rule.id);
-        issues.push(
+        const ownerLabel = describeMod(owner);
+        const ruleLabel = describeRule(rule);
+        const depIssue: InternalDependencyIssue =
           unloadable.length === 0
             ? {
                 kind: "missing-dependency",
-                message: `${describeMod(owner)} depends on ${rule.id} ${describeRule(rule)}, which is not present`,
+                message: `${ownerLabel} depends on ${rule.id} ${ruleLabel}, which is not present`,
+                ownerLabel,
+                depId: rule.id,
+                ruleLabel,
               }
             : {
                 kind: "unsatisfied-dependency",
-                message: `${describeMod(owner)} depends on ${rule.id} ${describeRule(rule)}, but only ${unloadable.join("; ")} is present`,
-              },
-        );
+                message: `${ownerLabel} depends on ${rule.id} ${ruleLabel}, but only ${unloadable.join("; ")} is present`,
+                ownerLabel,
+                depId: rule.id,
+                ruleLabel,
+              };
+        issues.push({ kind: depIssue.kind, message: depIssue.message });
+        dependencyIssues.push(depIssue);
       } else if (!found.some((c) => matchesAnyPredicate(rule.predicates, c.version))) {
-        issues.push({
+        const ownerLabel = describeMod(owner);
+        const ruleLabel = describeRule(rule);
+        const depIssue: InternalDependencyIssue = {
           kind: "unsatisfied-dependency",
-          message: `${describeMod(owner)} depends on ${rule.id} ${describeRule(rule)}, but only ${found.map((c) => c.label).join(", ")} is present`,
-        });
+          message: `${ownerLabel} depends on ${rule.id} ${ruleLabel}, but only ${found.map((c) => c.label).join(", ")} is present`,
+          ownerLabel,
+          depId: rule.id,
+          ruleLabel,
+        };
+        issues.push({ kind: depIssue.kind, message: depIssue.message });
+        dependencyIssues.push(depIssue);
       } else if (mandatory(rule.id).length === 0) {
         nestedRequirements.set(rule.id, [
           ...(nestedRequirements.get(rule.id) ?? []),
@@ -496,14 +539,71 @@ export function analyzeModSet(
       requirements.every(({ rule }) => matchesAnyPredicate(rule.predicates, c.version)),
     );
     if (!fitsAll) {
-      issues.push({
+      const depIssue: InternalDependencyIssue = {
         kind: "unsatisfied-dependency",
         message: `no single copy of ${id} satisfies ${requirements.map(({ owner, rule }) => `${describeMod(owner)} (${describeRule(rule)})`).join(" and ")}; present: ${found.map((c) => c.label).join(", ")}`,
-      });
+        depId: id,
+      };
+      issues.push({ kind: depIssue.kind, message: depIssue.message });
+      dependencyIssues.push(depIssue);
     }
   }
 
-  return { side, modCount: loaded.length, jarCount: jars.length, issues };
+  return {
+    report: { side, modCount: loaded.length, jarCount: jars.length, issues },
+    loaded,
+    envDisabled,
+    dependencyIssues,
+  };
+}
+
+/**
+ * Checks the mods one side loads, following Fabric Loader's resolver: jars in mods/ must load, one copy
+ * per mod ID; nested jar-in-jar mods load only when their parent loads and their own rules allow it.
+ * Reports duplicate top-level mod IDs (including `provides`), `depends` that no loadable copy satisfies,
+ * required client mods that hard-depend on an optional mod, and `breaks` that match a mod that must load.
+ */
+export function analyzeModSet(
+  side: ModSide,
+  jars: ModJarNode[],
+  builtins: Record<string, string>,
+): ModSetReport {
+  const full = analyzeModSetInternal(side, jars, builtins);
+  if (side === "client" && jars.some((jar) => jar.optional)) {
+    const optionalProviders = new Map<string, string[]>();
+    for (const entry of full.loaded) {
+      if (!entry.rootOptional) continue;
+      for (const id of modIds(entry)) {
+        optionalProviders.set(id, [...(optionalProviders.get(id) ?? []), describeMod(entry)]);
+      }
+    }
+
+    const requiredOnly = analyzeModSetInternal(
+      side,
+      jars.filter((jar) => !jar.optional),
+      builtins,
+    );
+    const fullIssueKeys = new Set(full.report.issues.map((i) => `${i.kind}\0${i.message}`));
+
+    for (const depIssue of requiredOnly.dependencyIssues) {
+      if (fullIssueKeys.has(`${depIssue.kind}\0${depIssue.message}`)) continue;
+      const providers = depIssue.depId ? (optionalProviders.get(depIssue.depId) ?? []) : [];
+      if (
+        depIssue.depId &&
+        providers.length === 0 &&
+        full.envDisabled.has(depIssue.depId) &&
+        !requiredOnly.envDisabled.has(depIssue.depId)
+      ) {
+        continue;
+      }
+      const message =
+        depIssue.ownerLabel && depIssue.depId && depIssue.ruleLabel && providers.length > 0
+          ? `${depIssue.ownerLabel} depends on ${depIssue.depId} ${depIssue.ruleLabel}, which is only satisfied by optional mod ${providers.join(", ")}`
+          : `${depIssue.message} (fails when optional mods are disabled)`;
+      full.report.issues.push({ kind: "required-depends-on-optional", message });
+    }
+  }
+  return full.report;
 }
 
 /** Lock artifacts that land in `mods/` as jars. */
@@ -618,10 +718,14 @@ export async function checkPackModMetadata(options: CheckModMetadataOptions): Pr
       const artifact = artifacts[next++];
       try {
         const jarPath = await obtainArtifactJar(artifact, baseDir);
-        trees.set(
-          artifact.id,
-          readModJar(new Uint8Array(fs.readFileSync(jarPath)), `mods/${artifact.filename}`),
+        const node = readModJar(
+          new Uint8Array(fs.readFileSync(jarPath)),
+          `mods/${artifact.filename}`,
         );
+        if (artifact.side === "client" && artifact.optional === true) {
+          node.optional = true;
+        }
+        trees.set(artifact.id, node);
       } catch (err: any) {
         failures.push(
           `'${artifact.id}' (${artifact.filename}): ${err.message}${err.cause?.message ? ` (${err.cause.message})` : ""}`,
@@ -645,6 +749,7 @@ export async function checkPackModMetadata(options: CheckModMetadataOptions): Pr
     duplicate: "Duplicate Mod ID",
     "missing-dependency": "Missing Dependency",
     "unsatisfied-dependency": "Unsatisfied Dependency",
+    "required-depends-on-optional": "Required Depends On Optional",
     breaks: "Breaking Mod",
     "invalid-metadata": "Invalid Mod Metadata",
   };

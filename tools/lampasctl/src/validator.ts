@@ -138,6 +138,34 @@ export function validateLoaderDefinition(minecraft: unknown, loader: unknown): L
   };
 }
 
+export function validateDescriptorOptional(
+  definition: Record<string, unknown>,
+  defaultType: "mod" | "shader" | "resourcepack",
+  source: string,
+): void {
+  const rawOptional = definition.optional;
+  if (rawOptional === undefined) return;
+  if (typeof rawOptional !== "boolean") {
+    throw new Error(`${source}: 'optional' must be a boolean.`);
+  }
+  const effectiveType = typeof definition.type === "string" ? definition.type : defaultType;
+  const isNonMod =
+    effectiveType === "shader" ||
+    effectiveType === "resourcepack" ||
+    defaultType === "shader" ||
+    defaultType === "resourcepack";
+  if (isNonMod) {
+    throw new Error(
+      `${source}: 'optional' is only allowed on mod descriptors, not ${effectiveType}s.`,
+    );
+  }
+  if (rawOptional === true && definition.side !== "client") {
+    throw new Error(
+      `${source}: 'optional = true' is only valid when side is 'client' (got side '${String(definition.side)}').`,
+    );
+  }
+}
+
 export interface ValidateOptions {
   packDir: string;
   lockFile: string;
@@ -186,6 +214,14 @@ function checkDescriptorLockPinDrift(
   if (typeof expectedSide === "string" && expectedSide !== artifact.side) {
     errors.push(
       `  ✗ [Pin Drift] ${entry.source}: descriptor side '${expectedSide}' differs from pack.lock.json '${artifact.side}'. Run 'lampasctl resolve'.`,
+    );
+  }
+
+  const descOptional = def.optional === true;
+  const lockOptional = artifact.optional === true;
+  if (descOptional !== lockOptional) {
+    errors.push(
+      `  ✗ [Pin Drift] ${entry.source}: descriptor optional '${descOptional}' differs from pack.lock.json '${lockOptional}'. Run 'lampasctl resolve'.`,
     );
   }
 
@@ -348,6 +384,12 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
 
       try {
         const definition = parseTomlFile<Record<string, unknown>>(path.join(artifactDir, file));
+        try {
+          validateDescriptorOptional(definition, defaultType, source);
+        } catch (optErr: any) {
+          console.error(`  ✗ [Invalid Optional] ${optErr.message}`);
+          hasErrors = true;
+        }
         parsedDescriptors.push({ id, directory, file, source, defaultType, definition });
       } catch (err: any) {
         console.error(`  ✗ [Invalid Artifact Definition] ${source}: ${err.message}`);
@@ -509,7 +551,7 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
     }
   }
 
-  // Check that every lock entry has a valid sha256 and size > 0
+  // Check that every lock entry has a valid sha256, size > 0, and valid optional field
   for (const [id, artifact] of Object.entries(lock.artifacts)) {
     if (!artifact.sha256 || artifact.sha256.length !== 64) {
       console.error(`  ✗ [Invalid Hash] Artifact '${id}' has invalid SHA-256: ${artifact.sha256}`);
@@ -518,6 +560,39 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
     if (!artifact.size || artifact.size <= 0) {
       console.error(`  ✗ [Invalid Size] Artifact '${id}' has non-positive size: ${artifact.size}`);
       hasErrors = true;
+    }
+    if (artifact.optional !== undefined && typeof artifact.optional !== "boolean") {
+      console.error(
+        `  ✗ [Invalid Optional] pack.lock.json artifact '${id}': 'optional' must be a boolean.`,
+      );
+      hasErrors = true;
+    } else if (artifact.optional === true) {
+      const targetDir =
+        artifact.targetDir ||
+        (artifact.artifactType === "shader"
+          ? "shaderpacks"
+          : artifact.artifactType === "resourcepack"
+            ? "resourcepacks"
+            : "mods");
+      const artifactType =
+        artifact.artifactType ||
+        (targetDir === "shaderpacks"
+          ? "shader"
+          : targetDir === "resourcepacks"
+            ? "resourcepack"
+            : "mod");
+      if (artifact.side !== "client") {
+        console.error(
+          `  ✗ [Invalid Optional] pack.lock.json artifact '${id}': 'optional = true' is only valid when side is 'client' (got '${artifact.side}').`,
+        );
+        hasErrors = true;
+      }
+      if (artifactType !== "mod") {
+        console.error(
+          `  ✗ [Invalid Optional] pack.lock.json artifact '${id}': 'optional = true' is only valid for mods (got '${artifactType}').`,
+        );
+        hasErrors = true;
+      }
     }
   }
 

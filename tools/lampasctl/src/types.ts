@@ -178,6 +178,7 @@ export interface ModDefinition {
   side: Side;
   provider: ProviderConfig;
   type?: ArtifactType;
+  optional?: boolean;
   sha1?: string;
   uuid?: string;
   notes?: string;
@@ -205,6 +206,7 @@ export interface ResolvedArtifact {
   downloadUrl: string;
   targetDir?: string;
   artifactType?: ArtifactType;
+  optional?: boolean;
   provider: {
     type: "modrinth" | "curseforge" | "lampas" | "direct";
     projectId?: string | number;
@@ -249,6 +251,7 @@ export interface ModCatalogEntry {
   side: Side;
   filename: string;
   size: number;
+  optional?: boolean;
   description?: string;
   iconUrl?: string;
   categories?: string[];

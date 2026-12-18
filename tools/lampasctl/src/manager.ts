@@ -29,6 +29,7 @@ export interface AddModOptions {
   packDir: string;
   query: string;
   side?: "client" | "server" | "both";
+  optional?: boolean;
   provider?: "modrinth" | "curseforge" | "lampas" | "direct";
   versionId?: string;
   depth?: number;
@@ -191,6 +192,13 @@ async function addDirectUrlMod(options: AddModOptions, url: string): Promise<voi
   const existing = fs.existsSync(tomlPath) ? parseTomlFile<ModDefinition>(tomlPath) : undefined;
   const name = existing?.name || fabricName || stem;
   const targetSide = options.side ?? existing?.side ?? "both";
+  if (options.optional && existing?.type && existing.type !== "mod") {
+    throw new Error(
+      `--optional is only allowed for mod artifacts (existing descriptor '${modId}' has type '${existing.type}').`,
+    );
+  }
+  const optional =
+    options.optional || (existing?.optional === true && targetSide === "client") ? true : undefined;
 
   const cacheDir = path.resolve(path.dirname(options.packDir), ".lampas", "cache", "sha256");
   const cachePath = blobCachePath(cacheDir, hashes.sha256);
@@ -201,6 +209,7 @@ async function addDirectUrlMod(options: AddModOptions, url: string): Promise<voi
     name,
     side: targetSide,
     ...(existing?.type ? { type: existing.type } : {}),
+    ...(optional ? { optional: true } : {}),
     ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
     provider: {
       type: "direct",
@@ -222,6 +231,9 @@ async function addDirectUrlMod(options: AddModOptions, url: string): Promise<voi
   console.log(`   File:     ${filename}`);
   console.log(`   SHA-256:  ${hashes.sha256}`);
   console.log(`   Side:     ${targetSide} ${sideNote}`);
+  if (optional) {
+    console.log(`   Optional: true`);
+  }
   if (existing && existing.provider?.type !== "direct") {
     console.log(`   Replaced: ${modId}.toml (was a ${existing.provider?.type} descriptor)`);
   }
@@ -286,6 +298,9 @@ function detectModSide(
 }
 
 export async function addMod(options: AddModOptions) {
+  if (options.optional && options.side !== "client") {
+    throw new Error("--optional is only allowed with --side client.");
+  }
   if (
     (options.id !== undefined || options.sha256 !== undefined) &&
     !isDirectUrlQuery(options.query.trim(), options.provider)
@@ -332,6 +347,7 @@ export async function addMod(options: AddModOptions) {
     const def: ModDefinition = {
       name: filename.replace(/\.jar$/i, ""),
       side,
+      ...(options.optional ? { optional: true } : {}),
       provider: {
         type: "lampas",
         file: `custom/${filename}`,
@@ -444,6 +460,11 @@ export async function addMod(options: AddModOptions) {
       const projectType = projData.project_type || "mod";
 
       // Determine side and target directory
+      if (options.optional && projectType !== "mod") {
+        throw new Error(
+          `--optional is only allowed for mod artifacts (got '${projectType}' for '${slug}').`,
+        );
+      }
       let targetSide = detectModSide(projData, options.side);
       let targetDir = modsDir;
       if (projectType === "shader") {
@@ -588,6 +609,7 @@ export async function addMod(options: AddModOptions) {
         name: modName,
         side: targetSide,
         type: projectType as any,
+        ...(options.optional ? { optional: true } : {}),
         provider: {
           type: "modrinth",
           project_id: projectId,
@@ -602,6 +624,9 @@ export async function addMod(options: AddModOptions) {
       console.log(
         `${indent}   Side:     ${targetSide} ${options.side ? "(explicit)" : "(auto-detected)"}`,
       );
+      if (options.optional) {
+        console.log(`${indent}   Optional: true`);
+      }
       console.log(`${indent}   File:     ${filename}`);
       console.log(`${indent}   Saved to: ${tomlPath}\n`);
 
@@ -725,6 +750,7 @@ export async function addMod(options: AddModOptions) {
         name: project.name,
         side: targetSide,
         type: "mod",
+        ...(options.optional ? { optional: true } : {}),
         provider: {
           type: "curseforge",
           project_id: project.id,
@@ -739,6 +765,9 @@ export async function addMod(options: AddModOptions) {
       console.log(
         `${indent}   Side:     ${targetSide} ${options.side ? "(explicit)" : "(default)"}`,
       );
+      if (options.optional) {
+        console.log(`${indent}   Optional: true`);
+      }
       console.log(`${indent}   JAR:      ${selectedFile.fileName}`);
       console.log(`${indent}   Saved to: ${tomlPath}\n`);
 

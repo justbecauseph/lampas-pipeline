@@ -342,6 +342,7 @@ export class ArtifactResolver {
         downloadUrl: primaryFile.url,
         artifactType,
         targetDir,
+        ...(def.optional ? { optional: true } : {}),
         provider: {
           type: "modrinth",
           projectId: provider.project_id,
@@ -424,6 +425,7 @@ export class ArtifactResolver {
         downloadUrl,
         artifactType,
         targetDir,
+        ...(def.optional ? { optional: true } : {}),
         provider: {
           type: "curseforge",
           projectId: provider.project_id,
@@ -468,6 +470,7 @@ export class ArtifactResolver {
         downloadUrl: `/api/v1/blobs/${hashes.sha256}`,
         artifactType,
         targetDir,
+        ...(def.optional ? { optional: true } : {}),
         provider: {
           type: "lampas",
           file: provider.file,
@@ -560,6 +563,7 @@ export class ArtifactResolver {
         downloadUrl: provider.url,
         artifactType,
         targetDir,
+        ...(def.optional ? { optional: true } : {}),
         provider: {
           type: "direct",
         },

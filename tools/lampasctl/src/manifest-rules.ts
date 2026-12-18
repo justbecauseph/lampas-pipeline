@@ -388,6 +388,14 @@ function assertModEntry(mod: any, index: number): void {
   if (!Number.isSafeInteger(mod?.size) || mod.size < 0) {
     throw new Error(`${label} size must be a non-negative integer.`);
   }
+  if (mod.optional !== undefined) {
+    if (typeof mod.optional !== "boolean") {
+      throw new Error(`${label} optional must be a boolean.`);
+    }
+    if (mod.optional === true && mod.side !== "client") {
+      throw new Error(`${label} optional may only be true when side is 'client'.`);
+    }
+  }
   if (mod.description !== undefined) {
     if (
       typeof mod.description !== "string" ||

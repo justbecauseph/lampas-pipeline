@@ -312,4 +312,160 @@ describe("validatePack descriptor-to-lock pin drift & staged file checks (#245)"
       fixture.cleanup();
     }
   });
+
+  test("validates optional on descriptors and detects descriptor-to-lock optional drift", async () => {
+    const validFixture = setupDriftFixture({
+      descriptors: [
+        {
+          dir: "mods",
+          name: "appleskin",
+          content: `name = "AppleSkin"\nside = "client"\noptional = true\n\n[provider]\ntype = "modrinth"\nproject_id = "EsAfCjCV"\nversion_id = "ver-1"\n`,
+        },
+      ],
+      lockArtifacts: {
+        appleskin: {
+          id: "appleskin",
+          name: "AppleSkin",
+          side: "client",
+          optional: true,
+          filename: "appleskin.jar",
+          size: 100,
+          sha256: "a".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/appleskin.jar",
+          artifactType: "mod",
+          targetDir: "mods",
+          provider: { type: "modrinth", projectId: "EsAfCjCV", versionId: "ver-1" },
+        },
+      },
+    });
+    try {
+      const res = await runValidate(validFixture);
+      expect(res.errors).toBe("");
+      expect(res.passed).toBe(true);
+    } finally {
+      validFixture.cleanup();
+    }
+
+    const driftFixture = setupDriftFixture({
+      descriptors: [
+        {
+          dir: "mods",
+          name: "appleskin",
+          content: `name = "AppleSkin"\nside = "client"\noptional = true\n\n[provider]\ntype = "modrinth"\nproject_id = "EsAfCjCV"\nversion_id = "ver-1"\n`,
+        },
+      ],
+      lockArtifacts: {
+        appleskin: {
+          id: "appleskin",
+          name: "AppleSkin",
+          side: "client",
+          filename: "appleskin.jar",
+          size: 100,
+          sha256: "a".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/appleskin.jar",
+          artifactType: "mod",
+          targetDir: "mods",
+          provider: { type: "modrinth", projectId: "EsAfCjCV", versionId: "ver-1" },
+        },
+      },
+    });
+    try {
+      const res = await runValidate(driftFixture);
+      expect(res.passed).toBe(false);
+      expect(res.errors).toContain(
+        "[Pin Drift] pack/mods/appleskin.toml: descriptor optional 'true' differs from pack.lock.json 'false'",
+      );
+    } finally {
+      driftFixture.cleanup();
+    }
+
+    const invalidFixture = setupDriftFixture({
+      descriptors: [
+        {
+          dir: "mods",
+          name: "both-opt",
+          content: `name = "BothOpt"\nside = "both"\noptional = true\n\n[provider]\ntype = "modrinth"\nproject_id = "p1"\nversion_id = "v1"\n`,
+        },
+        {
+          dir: "mods",
+          name: "server-opt",
+          content: `name = "ServerOpt"\nside = "server"\noptional = true\n\n[provider]\ntype = "modrinth"\nproject_id = "p2"\nversion_id = "v2"\n`,
+        },
+        {
+          dir: "shaderpacks",
+          name: "shader-opt",
+          content: `name = "ShaderOpt"\nside = "client"\ntype = "shader"\noptional = true\n\n[provider]\ntype = "modrinth"\nproject_id = "p3"\nversion_id = "v3"\n`,
+        },
+        {
+          dir: "resourcepacks",
+          name: "rp-opt",
+          content: `name = "RPOpt"\nside = "client"\ntype = "resourcepack"\noptional = false\n\n[provider]\ntype = "modrinth"\nproject_id = "p4"\nversion_id = "v4"\n`,
+        },
+      ],
+      lockArtifacts: {
+        "both-opt": {
+          id: "both-opt",
+          name: "BothOpt",
+          side: "both",
+          filename: "both-opt.jar",
+          size: 10,
+          sha256: "1".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/both-opt.jar",
+          provider: { type: "modrinth", projectId: "p1", versionId: "v1" },
+        },
+        "server-opt": {
+          id: "server-opt",
+          name: "ServerOpt",
+          side: "server",
+          filename: "server-opt.jar",
+          size: 10,
+          sha256: "2".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/server-opt.jar",
+          provider: { type: "modrinth", projectId: "p2", versionId: "v2" },
+        },
+        "shader-opt": {
+          id: "shader-opt",
+          name: "ShaderOpt",
+          side: "client",
+          filename: "shader-opt.zip",
+          size: 10,
+          sha256: "3".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/shader-opt.zip",
+          artifactType: "shader",
+          targetDir: "shaderpacks",
+          provider: { type: "modrinth", projectId: "p3", versionId: "v3" },
+        },
+        "rp-opt": {
+          id: "rp-opt",
+          name: "RPOpt",
+          side: "client",
+          filename: "rp-opt.zip",
+          size: 10,
+          sha256: "4".repeat(64),
+          downloadUrl: "https://cdn.modrinth.com/rp-opt.zip",
+          artifactType: "resourcepack",
+          targetDir: "resourcepacks",
+          provider: { type: "modrinth", projectId: "p4", versionId: "v4" },
+        },
+      },
+    });
+    try {
+      const res = await runValidate(invalidFixture);
+      expect(res.passed).toBe(false);
+      expect(res.errors).toContain(
+        "[Invalid Optional] pack/mods/both-opt.toml: 'optional = true' is only valid when side is 'client' (got side 'both')",
+      );
+      expect(res.errors).toContain(
+        "[Invalid Optional] pack/mods/server-opt.toml: 'optional = true' is only valid when side is 'client' (got side 'server')",
+      );
+      expect(res.errors).toContain(
+        "[Invalid Optional] pack/shaderpacks/shader-opt.toml: 'optional' is only allowed on mod descriptors",
+      );
+      expect(res.errors).toContain(
+        "[Invalid Optional] pack/resourcepacks/rp-opt.toml: 'optional' is only allowed on mod descriptors",
+      );
+    } finally {
+      invalidFixture.cleanup();
+    }
+  });
 });

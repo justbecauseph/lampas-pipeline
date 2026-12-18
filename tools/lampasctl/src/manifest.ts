@@ -248,6 +248,31 @@ export async function computeManifests(
         : artifact.artifactType === "resourcepack"
           ? "resourcepacks"
           : "mods");
+    const artifactType =
+      artifact.artifactType ||
+      (targetDir === "shaderpacks"
+        ? "shader"
+        : targetDir === "resourcepacks"
+          ? "resourcepack"
+          : "mod");
+    if (artifact.optional !== undefined && typeof artifact.optional !== "boolean") {
+      throw new Error(
+        `Artifact '${modId}' has invalid 'optional' value in pack.lock.json (must be a boolean).`,
+      );
+    }
+    if (artifact.optional === true && artifact.side !== "client") {
+      throw new Error(
+        `Artifact '${modId}' sets optional=true in pack.lock.json, which is only valid when side is 'client' (got '${artifact.side}').`,
+      );
+    }
+    if (artifact.optional === true && artifactType !== "mod") {
+      throw new Error(
+        `Artifact '${modId}' sets optional=true in pack.lock.json, which is only valid for mods (got '${artifactType}').`,
+      );
+    }
+    const isOptional =
+      artifact.side === "client" && artifactType === "mod" && artifact.optional === true;
+
     const fileEntry: ManifestFile = {
       path: `${targetDir}/${artifact.filename}`,
       size: artifact.size,
@@ -273,6 +298,7 @@ export async function computeManifests(
       side: artifact.side,
       filename: artifact.filename,
       size: artifact.size,
+      optional: isOptional,
       description: artifact.metadata?.description || undefined,
       iconUrl: artifact.metadata?.iconUrl || undefined,
       categories,

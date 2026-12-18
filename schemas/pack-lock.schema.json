@@ -87,6 +87,10 @@
           "artifactType": {
             "enum": ["mod", "shader", "resourcepack"]
           },
+          "optional": {
+            "type": "boolean",
+            "description": "Whether players may disable this client-only mod in the launcher. Valid only when side is 'client' and artifactType is 'mod' (or omitted)."
+          },
           "provider": {
             "type": "object",
             "required": ["type"],
@@ -111,7 +115,21 @@
           "metadata": {
             "type": "object"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "optional": { "const": true } },
+              "required": ["optional"]
+            },
+            "then": {
+              "properties": {
+                "side": { "const": "client" },
+                "artifactType": { "const": "mod" }
+              }
+            }
+          }
+        ]
       }
     }
   }

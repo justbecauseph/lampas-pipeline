@@ -323,6 +323,35 @@ describe("emitted manifest rules (Portal and launcher)", () => {
     expect(() => check({ categories: ["a".repeat(129)] })).toThrow("categories[0]");
   });
 
+  test("mod catalog optional field: allowed boolean, optional: true only when side is client", () => {
+    const mod = (overrides: Record<string, unknown> = {}) => ({
+      id: "m",
+      name: "M",
+      side: "client",
+      filename: "m.jar",
+      size: 1,
+      ...overrides,
+    });
+    const check = (entry: Record<string, unknown>, target: "client" | "server" = "client") =>
+      validateManifestRules(manifest(target, [], { mods: [mod(entry)] }));
+
+    expect(() => check({})).not.toThrow();
+    expect(() => check({ side: "client", optional: true })).not.toThrow();
+    expect(() => check({ side: "client", optional: false })).not.toThrow();
+    expect(() => check({ side: "both", optional: false })).not.toThrow();
+    expect(() => check({ side: "server", optional: false }, "server")).not.toThrow();
+
+    expect(() => check({ side: "both", optional: true })).toThrow(
+      "optional may only be true when side is 'client'",
+    );
+    expect(() => check({ side: "server", optional: true }, "server")).toThrow(
+      "optional may only be true when side is 'client'",
+    );
+    for (const bad of ["true", 1, null, {}]) {
+      expect(() => check({ side: "client", optional: bad })).toThrow("optional must be a boolean");
+    }
+  });
+
   test("file paths are at most 1024 characters on both targets", () => {
     expect(() =>
       validateManifestRules(manifest("client", [file("mods/" + "a".repeat(1019))])),

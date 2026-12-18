@@ -58,6 +58,7 @@ Commands:
                           lampasctl add appleskin --provider curseforge
                           lampasctl add https://example.com/files/some-mod-1.0.jar --id some-mod
     -s, --side <side>   Target side: client | server | both (default: both)
+    --optional          Mark a client-only mod as optional in the launcher (requires --side client)
     -v, --version <ver> Pin a Modrinth version or numeric CurseForge file ID
     --provider <name>   Source for slugs/IDs: modrinth | curseforge | direct (default: modrinth)
                         A direct https URL to a .jar file is detected without --provider
@@ -192,6 +193,7 @@ const COMMAND_USAGE: Record<string, string> = {
                         (GITHUB_TOKEN or GH_TOKEN raises the GitHub API rate limit)`,
   add: `add <slug|url|jar>    Add a mod to the pack and auto-update lockfile & manifests
     -s, --side <side>   Target side: client | server | both (default: both)
+    --optional          Mark a client-only mod as optional in the launcher (requires --side client)
     -v, --version <ver> Pin a Modrinth version or numeric CurseForge file ID
     --provider <name>   Source for slugs/IDs: modrinth | curseforge | direct (default: modrinth)
     --id <id>           Descriptor id for a direct URL (default: the jar's fabric.mod.json id)
@@ -379,6 +381,7 @@ export function parseArgs(args: string[]): ParsedArgs {
     "immediate",
     "check",
     "prerelease",
+    "optional",
     "verbose",
   ]);
 
@@ -493,11 +496,19 @@ async function main() {
         if (flags.sha256 !== undefined && (flags.sha256 === "" || flags.sha256 === "true")) {
           throw new Error("--sha256 needs a value, e.g. --sha256 <64 hex characters>");
         }
+        if (
+          flags.optional !== undefined &&
+          flags.optional !== "true" &&
+          flags.optional !== "false"
+        ) {
+          throw new Error("--optional does not take a value (use --optional)");
+        }
 
         await addMod({
           packDir,
           query,
           side,
+          optional: flags.optional === "true" ? true : undefined,
           provider,
           versionId: flags.version,
           id: flags.id,

@@ -5,7 +5,7 @@ import { ArtifactResolver, ModrinthClient } from "./providers";
 import { CurseForgeClient } from "./curseforge";
 import { enrichPackLock } from "./enricher";
 import type { ModDefinition, PackConfig, PackLock, ResolvedArtifact } from "./types";
-import { validateLoaderDefinition } from "./validator";
+import { validateDescriptorOptional, validateLoaderDefinition } from "./validator";
 import { logVerbose } from "./log";
 
 export interface ResolveOptions {
@@ -100,6 +100,11 @@ export async function resolvePack(options: ResolveOptions): Promise<PackLock> {
   const parsedDefinitions = allDefinitions.map((item) => {
     const def = parseTomlFile<ModDefinition>(item.filePath);
     if (!def.type) def.type = item.defaultType;
+    validateDescriptorOptional(
+      def as unknown as Record<string, unknown>,
+      item.defaultType,
+      path.relative(path.dirname(options.packDir), item.filePath).replace(/\\/g, "/"),
+    );
     if (
       def.type === "shader" ||
       def.type === "resourcepack" ||
