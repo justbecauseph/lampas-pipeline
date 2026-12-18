@@ -263,6 +263,52 @@ describe("lampasctl start CLI command", () => {
     }
   });
 
+  test("deploy error with LAMPAS_ALLOW_STALE=1 in .minecraft-env recovers and launches", () => {
+    const ctx = setupServerDir();
+    try {
+      ctx.createManagedRuntime();
+      fs.writeFileSync(
+        path.join(ctx.serverDir, ".minecraft-env"),
+        "LAMPAS_ALLOW_STALE=1\n",
+        "utf-8",
+      );
+
+      const res = runLampasctl(
+        ["start", "--target", ctx.serverDir, "--portal", "http://127.0.0.1:9", "--channel", "dev"],
+        { env: { JAVA_BIN: ctx.javaBin } },
+      );
+
+      expect(res.status).toBe(0);
+      expect(res.stdout).toContain("Stale fallback enabled via LAMPAS_ALLOW_STALE.");
+      expect(res.stdout).toContain("MOCK JAVA LAUNCHED:");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  test("deploy error with LAMPAS_ALLOW_STALE=0 fails closed", () => {
+    const ctx = setupServerDir();
+    try {
+      ctx.createManagedRuntime();
+      fs.writeFileSync(
+        path.join(ctx.serverDir, ".minecraft-env"),
+        "LAMPAS_ALLOW_STALE=0\n",
+        "utf-8",
+      );
+
+      const res = runLampasctl(
+        ["start", "--target", ctx.serverDir, "--portal", "http://127.0.0.1:9", "--channel", "dev"],
+        { env: { JAVA_BIN: ctx.javaBin } },
+      );
+
+      expect(res.status).toBe(1);
+      expect(res.stderr).toContain("LAMPAS_ALLOW_STALE=1");
+      expect(res.stdout).not.toContain("MOCK JAVA LAUNCHED");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
   test("interrupted transaction journal triggers rollback before launch", () => {
     const ctx = setupServerDir();
     try {

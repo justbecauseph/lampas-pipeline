@@ -25,7 +25,7 @@ git -C pack switch main
 ```
 
 - `git submodule update` leaves `pack/` on a detached `HEAD`; run `git -C pack switch main` before editing.
-- Use `bun run lampasctl help` for CLI usage. Never run `lampasctl <subcommand> --help`, because the parser executes the named subcommand.
+- Use `bun run lampasctl help` or `bun run lampasctl <command> --help` (`-h` / `help <command>`) for CLI usage.
 - Pass `--verbose` (for example `bun run lampasctl --verbose resolve`) for per-artifact output.
 
 ## 2. Add, Update, or Remove a Custom JAR
@@ -72,8 +72,8 @@ Then delete the unreferenced JAR from `pack/custom/`, remove any matching `[[hol
 
 ## 3. Validation & Manifests
 
-- `bun run lampasctl validate` verifies `fabric.mod.json` and nested jar-in-jar (`jars`) dependencies/breaks per side, checks Fabric Meta compatibility (`--skip-meta-check` when offline), checks `[[hold]]` / `[[blacklist]]` rules, and validates manifest schemas and protected paths.
-- `bun run lampasctl manifest` uses `[portal] base_url` from `pack/pack.toml` (`https://dev.lampas.town`), writes `manifest/{client-manifest.json,server-manifest.json,release.json}`, and prints a Portal diff against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`). Portal comparison reads use `PACK_DEPLOY_TOKEN` from `.env`/shell (never `PACK_PUBLISH_SECRET`).
+- `bun run lampasctl validate` verifies `fabric.mod.json` and nested jar-in-jar (`jars`) dependencies/breaks per side, checks Fabric Meta compatibility (`--skip-meta-check` when offline), checks `[[hold]]` / `[[blacklist]]` rules, detects descriptor-to-lock source-pin drift and stale lock entries across `mods/`, `resourcepacks/`, `shaderpacks/`, and `shaders/`, verifies staged `lampas` resource-pack/shader-pack hashes and sizes, and validates manifest schemas and protected paths.
+- `bun run lampasctl manifest` uses `[portal] base_url` from `pack/pack.toml` (`https://dev.lampas.town`), writes `manifest/{client-manifest.json,server-manifest.json,release.json}` (stamping `gitCommit` when `pack/` is clean), and prints a Portal diff against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`). Portal comparison reads use `PACK_DEPLOY_TOKEN` from `.env`/shell (never `PACK_PUBLISH_SECRET`).
 - **Optional local Portal manifests:** Only when testing against a local Portal (`http://localhost:3000`), run `bun run manifest:dual` or `bun run lampasctl manifest --portal http://localhost:3000 --out ./manifest/localhost`.
 - **Optional local sync test:**
 

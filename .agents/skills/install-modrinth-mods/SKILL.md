@@ -14,7 +14,7 @@ Use `bun run lampasctl` directly from the `lampas-pipeline` root to add, update,
 > [!NOTE]
 > `pack/` is a git submodule of the private `justbecauseph/lampas2-pack` repository, and `manifest/` is gitignored. Ensure `pack/` is on `main` before editing (`git -C pack switch main`). Commit and push inside `pack/` first, then commit the `pack` pointer in `lampas-pipeline`.
 
-- Run `bun run lampasctl help` for CLI usage. Never run `lampasctl <subcommand> --help`, because the parser executes the named subcommand.
+- Run `bun run lampasctl help` or `bun run lampasctl <command> --help` (`-h` / `help <command>`) for CLI usage.
 - Pass `--verbose` (for example `bun run lampasctl --verbose resolve`) for per-artifact progress.
 - Do not hand-write `pack/mods/*.toml` or edit `pack/pack.lock.json` directly.
 
@@ -68,8 +68,8 @@ Always run `validate` after `add` or `remove`:
 bun run lampasctl validate
 ```
 
-- `validate` checks `fabric.mod.json` and nested jar-in-jar (`jars`) `depends`/`breaks` per side, Fabric Meta compatibility (`--skip-meta-check` offline), `[[hold]]`/`[[blacklist]]`, and manifest schema/protected-path rules.
-- `bun run lampasctl manifest` regenerates `manifest/` and prints a Portal comparison against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`) using `PACK_DEPLOY_TOKEN` from `.env`/shell.
+- `validate` checks `fabric.mod.json` and nested jar-in-jar (`jars`) `depends`/`breaks` per side, Fabric Meta compatibility (`--skip-meta-check` offline), `[[hold]]`/`[[blacklist]]`, descriptor-to-lock source-pin drift and stale lock entries across `mods/`, `resourcepacks/`, `shaderpacks/`, and `shaders/`, staged `lampas` resource-pack/shader-pack hashes and sizes, and manifest schema/protected-path rules.
+- `bun run lampasctl manifest` regenerates `manifest/` (stamping `gitCommit` when `pack/` is clean) and prints a Portal comparison against `stable` (or `--channel dev|beta|stable`, skipped with `--no-portal-diff`) using `PACK_DEPLOY_TOKEN` from `.env`/shell.
 - `bun run lampasctl diff --from <old-manifest.json> --to manifest/client-manifest.json` compares two manifests.
 
 ## 3. Check & Apply Upstream Updates, Holds, and Blacklists

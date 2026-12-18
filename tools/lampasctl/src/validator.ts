@@ -1,7 +1,19 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { isValidServerAddress, parseTomlFile, readJsonFile } from "./utils";
-import type { BlacklistTarget, FilePolicy, PackConfig, PackLock, ProviderConfig } from "./types";
+import {
+  computeFileHashesStreaming,
+  isValidServerAddress,
+  parseTomlFile,
+  readJsonFile,
+} from "./utils";
+import type {
+  BlacklistTarget,
+  FilePolicy,
+  PackConfig,
+  PackLock,
+  ProviderConfig,
+  ResolvedArtifact,
+} from "./types";
 import {
   describeBlacklistRule,
   matchingBlacklistRules,
@@ -132,6 +144,134 @@ export interface ValidateOptions {
   checkFabricMeta?: boolean;
   /** Read fabric.mod.json from every mod jar per side. Defaults to true; tests with placeholder artifacts turn it off. */
   checkModMetadata?: boolean;
+  /** Verify every pack.lock.json artifact still has a matching descriptor TOML. Defaults to true. */
+  checkOrphanLockEntries?: boolean;
+  /** Verify local files referenced by `lampas` lock entries exist and match SHA-256 and size. Defaults to checkModMetadata !== false. */
+  checkStagedFiles?: boolean;
+}
+
+const DESCRIPTOR_DIRS: ReadonlyArray<{
+  directory: string;
+  defaultType: "mod" | "shader" | "resourcepack";
+}> = [
+  { directory: "mods", defaultType: "mod" },
+  { directory: "shaderpacks", defaultType: "shader" },
+  { directory: "shaders", defaultType: "shader" },
+  { directory: "resourcepacks", defaultType: "resourcepack" },
+];
+
+interface ParsedDescriptor {
+  id: string;
+  directory: string;
+  file: string;
+  source: string;
+  defaultType: "mod" | "shader" | "resourcepack";
+  definition: Record<string, unknown>;
+}
+
+function checkDescriptorLockPinDrift(
+  entry: ParsedDescriptor,
+  artifact: ResolvedArtifact,
+): string[] {
+  const errors: string[] = [];
+  const def = entry.definition;
+  const expectedSide =
+    def.type === "shader" ||
+    def.type === "resourcepack" ||
+    entry.defaultType === "shader" ||
+    entry.defaultType === "resourcepack"
+      ? "client"
+      : def.side;
+
+  if (typeof expectedSide === "string" && expectedSide !== artifact.side) {
+    errors.push(
+      `  ✗ [Pin Drift] ${entry.source}: descriptor side '${expectedSide}' differs from pack.lock.json '${artifact.side}'. Run 'lampasctl resolve'.`,
+    );
+  }
+
+  const descProvider =
+    def.provider && typeof def.provider === "object"
+      ? (def.provider as Record<string, unknown>)
+      : undefined;
+  const descType = typeof descProvider?.type === "string" ? descProvider.type : undefined;
+  const lockProvider = artifact.provider;
+
+  if (!descProvider || !descType) {
+    errors.push(
+      `  ✗ [Pin Drift] ${entry.source}: descriptor is missing [provider].type; cannot verify against pack.lock.json.`,
+    );
+    return errors;
+  }
+
+  if (descType !== lockProvider?.type) {
+    errors.push(
+      `  ✗ [Pin Drift] ${entry.source}: provider type '${descType}' differs from pack.lock.json '${lockProvider?.type ?? "unknown"}'. Run 'lampasctl resolve'.`,
+    );
+    return errors;
+  }
+
+  if (descType === "modrinth") {
+    if (descProvider.project_id !== lockProvider.projectId) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: Modrinth project_id '${String(descProvider.project_id)}' differs from pack.lock.json '${String(lockProvider.projectId)}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    if (descProvider.version_id !== lockProvider.versionId) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: Modrinth version_id '${String(descProvider.version_id)}' differs from pack.lock.json '${String(lockProvider.versionId)}'. Run 'lampasctl resolve'.`,
+      );
+    }
+  } else if (descType === "curseforge") {
+    if (descProvider.project_id !== lockProvider.projectId) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: CurseForge project_id '${String(descProvider.project_id)}' differs from pack.lock.json '${String(lockProvider.projectId)}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    if (descProvider.file_id !== lockProvider.fileId) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: CurseForge file_id '${String(descProvider.file_id)}' differs from pack.lock.json '${String(lockProvider.fileId)}'. Run 'lampasctl resolve'.`,
+      );
+    }
+  } else if (descType === "lampas") {
+    if (descProvider.file !== lockProvider.file) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: Lampas file '${String(descProvider.file)}' differs from pack.lock.json '${String(lockProvider.file)}'. Run 'lampasctl resolve'.`,
+      );
+    }
+  } else if (descType === "direct") {
+    if (descProvider.url !== artifact.downloadUrl) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: direct url '${String(descProvider.url)}' differs from pack.lock.json '${artifact.downloadUrl}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    const descSha =
+      typeof descProvider.sha256 === "string" ? descProvider.sha256.toLowerCase() : undefined;
+    if (descSha !== artifact.sha256.toLowerCase()) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: direct sha256 '${String(descProvider.sha256)}' differs from pack.lock.json '${artifact.sha256}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    if (descProvider.filename !== undefined && descProvider.filename !== artifact.filename) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: direct filename '${String(descProvider.filename)}' differs from pack.lock.json '${artifact.filename}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    if (descProvider.size !== undefined && descProvider.size !== artifact.size) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: direct size '${String(descProvider.size)}' differs from pack.lock.json '${artifact.size}'. Run 'lampasctl resolve'.`,
+      );
+    }
+    if (
+      typeof descProvider.sha1 === "string" &&
+      descProvider.sha1.toLowerCase() !== (artifact.sha1 ?? "").toLowerCase()
+    ) {
+      errors.push(
+        `  ✗ [Pin Drift] ${entry.source}: direct sha1 '${descProvider.sha1}' differs from pack.lock.json '${artifact.sha1 ?? "unset"}'. Run 'lampasctl resolve'.`,
+      );
+    }
+  }
+
+  return errors;
 }
 
 export async function validatePack(options: ValidateOptions): Promise<boolean> {
@@ -184,30 +324,48 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
 
   let hasErrors = false;
 
+  const parsedDescriptors: ParsedDescriptor[] = [];
+  const descriptorIds = new Set<string>();
+  const invalidIdentitySources = new Set<string>();
+
+  for (const { directory, defaultType } of DESCRIPTOR_DIRS) {
+    const artifactDir = path.join(options.packDir, directory);
+    if (!fs.existsSync(artifactDir)) continue;
+
+    for (const file of fs
+      .readdirSync(artifactDir)
+      .filter((name) => name.endsWith(".toml"))
+      .sort()) {
+      const id = path.basename(file, ".toml");
+      const source = `pack/${directory}/${file}`;
+      if (descriptorIds.has(id)) {
+        console.error(
+          `  ✗ [Duplicate Descriptor] ${source} collides with another descriptor named '${id}'.`,
+        );
+        hasErrors = true;
+      }
+      descriptorIds.add(id);
+
+      try {
+        const definition = parseTomlFile<Record<string, unknown>>(path.join(artifactDir, file));
+        parsedDescriptors.push({ id, directory, file, source, defaultType, definition });
+      } catch (err: any) {
+        console.error(`  ✗ [Invalid Artifact Definition] ${source}: ${err.message}`);
+        hasErrors = true;
+      }
+    }
+  }
+
   // Apply exact blacklist identities from descriptors and the lock before any optional network checks.
   if (blacklistRules.length > 0) {
-    for (const directory of ["mods", "shaderpacks", "shaders", "resourcepacks"]) {
-      const artifactDir = path.join(options.packDir, directory);
-      if (!fs.existsSync(artifactDir)) continue;
-
-      for (const file of fs.readdirSync(artifactDir).filter((name) => name.endsWith(".toml"))) {
-        const modId = path.basename(file, ".toml");
-        const source = `pack/${directory}/${file}`;
-        let definition: Record<string, unknown>;
-        try {
-          definition = parseTomlFile<Record<string, unknown>>(path.join(artifactDir, file));
-        } catch (err: any) {
-          console.error(`  ✗ [Invalid Artifact Definition] ${source}: ${err.message}`);
-          hasErrors = true;
-          continue;
-        }
-        try {
-          const target = blacklistTarget(modId, definition.provider, "descriptor");
-          if (logBlacklistMatches(blacklistRules, target, source)) hasErrors = true;
-        } catch (err: any) {
-          console.error(`  ✗ [Invalid Provider Identity] ${source}: ${err.message}`);
-          hasErrors = true;
-        }
+    for (const entry of parsedDescriptors) {
+      try {
+        const target = blacklistTarget(entry.id, entry.definition.provider, "descriptor");
+        if (logBlacklistMatches(blacklistRules, target, entry.source)) hasErrors = true;
+      } catch (err: any) {
+        console.error(`  ✗ [Invalid Provider Identity] ${entry.source}: ${err.message}`);
+        invalidIdentitySources.add(entry.source);
+        hasErrors = true;
       }
     }
 
@@ -225,15 +383,13 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
 
   // A hold names a descriptor by exact file name; one that names none is a typo that would hold nothing.
   if (holdRules.length > 0) {
-    const descriptorIds = new Set<string>();
-    for (const directory of HOLD_DESCRIPTOR_DIRS) {
-      const artifactDir = path.join(options.packDir, directory);
-      if (!fs.existsSync(artifactDir)) continue;
-      for (const file of fs.readdirSync(artifactDir)) {
-        if (file.endsWith(".toml")) descriptorIds.add(path.basename(file, ".toml"));
+    const holdDescriptorIds = new Set<string>();
+    for (const entry of parsedDescriptors) {
+      if ((HOLD_DESCRIPTOR_DIRS as readonly string[]).includes(entry.directory)) {
+        holdDescriptorIds.add(entry.id);
       }
     }
-    for (const rule of unmatchedHolds(holdRules, descriptorIds)) {
+    for (const rule of unmatchedHolds(holdRules, holdDescriptorIds)) {
       console.error(
         `  ✗ [Unknown Hold] pack.toml hold '${rule.mod_id}' names no descriptor under mods, shaderpacks, shaders or resourcepacks (exact, case-sensitive file name).`,
       );
@@ -273,17 +429,83 @@ export async function validatePack(options: ValidateOptions): Promise<boolean> {
     }
   }
 
-  const modsDir = path.join(options.packDir, "mods");
-  const modFiles = fs.readdirSync(modsDir).filter((f) => f.endsWith(".toml"));
-
-  // Check that every mod TOML has a corresponding entry in pack.lock.json
-  for (const file of modFiles) {
-    const modId = path.basename(file, ".toml");
-    if (!lock.artifacts[modId]) {
+  // Check that every descriptor has a matching lock entry with no source-pin drift
+  for (const entry of parsedDescriptors) {
+    const artifact = lock.artifacts[entry.id];
+    if (!artifact) {
       console.error(
-        `  ✗ [Missing from Lock] ${modId}.toml is defined in pack/mods but missing from lockfile!`,
+        `  ✗ [Missing from Lock] ${entry.source} is defined in pack/${entry.directory} but missing from pack.lock.json! Run 'lampasctl resolve'.`,
       );
       hasErrors = true;
+      continue;
+    }
+    if (!invalidIdentitySources.has(entry.source)) {
+      const driftErrors = checkDescriptorLockPinDrift(entry, artifact);
+      for (const msg of driftErrors) {
+        console.error(msg);
+        hasErrors = true;
+      }
+    }
+  }
+
+  // Check for orphan lock entries whose descriptor TOML was removed
+  if (options.checkOrphanLockEntries !== false) {
+    for (const id of Object.keys(lock.artifacts)) {
+      if (!descriptorIds.has(id)) {
+        console.error(
+          `  ✗ [Stale Lock Entry] pack.lock.json artifact '${id}' has no descriptor in mods/, resourcepacks/, shaderpacks/, or shaders/. Run 'lampasctl resolve'.`,
+        );
+        hasErrors = true;
+      }
+    }
+  }
+
+  // Verify staged local files for `lampas` artifacts (custom resource packs, shader packs, and
+  // mod jars when checkModMetadata is off; mod jars with checkModMetadata on are verified by
+  // checkPackModMetadata via obtainArtifactJar).
+  const shouldCheckStagedFiles = options.checkStagedFiles ?? options.checkModMetadata !== false;
+  if (shouldCheckStagedFiles) {
+    const packRoot = path.resolve(options.packDir);
+    for (const [id, artifact] of Object.entries(lock.artifacts)) {
+      if (artifact.provider?.type !== "lampas") continue;
+      const targetDir =
+        artifact.targetDir ||
+        (artifact.artifactType === "shader"
+          ? "shaderpacks"
+          : artifact.artifactType === "resourcepack"
+            ? "resourcepacks"
+            : "mods");
+      const isModJar = targetDir === "mods" && artifact.filename.toLowerCase().endsWith(".jar");
+      if (isModJar && options.checkModMetadata !== false) continue;
+      if (!artifact.provider.file) {
+        console.error(
+          `  ✗ [Missing Staged File] '${id}' has no lampas file path in pack.lock.json.`,
+        );
+        hasErrors = true;
+        continue;
+      }
+      const stagedPath = path.resolve(packRoot, artifact.provider.file);
+      if (stagedPath !== packRoot && !stagedPath.startsWith(packRoot + path.sep)) {
+        console.error(
+          `  ✗ [Invalid Staged File] '${id}' path '${artifact.provider.file}' escapes pack directory.`,
+        );
+        hasErrors = true;
+        continue;
+      }
+      if (!fs.existsSync(stagedPath)) {
+        console.error(
+          `  ✗ [Missing Staged File] pack/${artifact.provider.file} (for '${id}') does not exist on disk. Stage the file or run 'lampasctl resolve'.`,
+        );
+        hasErrors = true;
+        continue;
+      }
+      const hashes = await computeFileHashesStreaming(stagedPath);
+      if (hashes.sha256 !== artifact.sha256.toLowerCase() || hashes.size !== artifact.size) {
+        console.error(
+          `  ✗ [Staged File Mismatch] pack/${artifact.provider.file} (for '${id}') differs from pack.lock.json (disk ${hashes.sha256.slice(0, 12)}/${hashes.size}B vs lock ${artifact.sha256.slice(0, 12)}/${artifact.size}B). Run 'lampasctl resolve'.`,
+        );
+        hasErrors = true;
+      }
     }
   }
 

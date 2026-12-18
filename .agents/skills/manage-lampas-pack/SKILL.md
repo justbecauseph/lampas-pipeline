@@ -24,7 +24,7 @@ Run all commands from the `lampas-pipeline` root (`bun run lampasctl <command>`)
   git -C pack switch main
   ```
 
-- **CLI help:** Run `bun run lampasctl help` to list commands and flags. Never run `lampasctl <subcommand> --help` because the CLI parser executes the named subcommand.
+- **CLI help:** Run `bun run lampasctl help` (or `bun run lampasctl <command> --help` / `-h` / `help <command>`) to inspect commands and flags.
 - **Verbosity:** Pass `--verbose` (for example `bun run lampasctl --verbose resolve`) to print per-artifact resolution, cache hits, and downloads.
 - **No hand-edits to generated/managed files:** Do not hand-write `pack/mods/*.toml` or edit `pack/pack.lock.json` directly when `lampasctl` manages them.
 - **Secrets:** Never print or commit `.env` secrets (`PACK_DEPLOY_TOKEN`, `PACK_PUBLISH_SECRET`, `CURSEFORGE_API_KEY`).
@@ -133,11 +133,11 @@ bun run lampasctl check-updates --force --apply
 # Resolve pinned descriptors into pack/pack.lock.json (does not pull upstream updates)
 bun run lampasctl resolve
 
-# Validate Fabric metadata, nested JiJ, depends/breaks, Fabric Meta, holds/blacklists, and schemas
+# Validate Fabric metadata, nested JiJ, depends/breaks, Fabric Meta, holds/blacklists, pin drift, staged custom packs, and schemas
 bun run lampasctl validate          # pass --skip-meta-check when offline
 
 # Build manifest/{client-manifest.json,server-manifest.json,release.json} and compare with Portal
-bun run lampasctl manifest
+bun run lampasctl manifest          # also stamps release.json gitCommit when pack/ is clean and committed
 bun run lampasctl manifest --channel dev
 bun run lampasctl manifest --no-portal-diff
 
@@ -149,6 +149,8 @@ bun run lampasctl install --manifest manifest/client-manifest.json --target ./te
 ```
 
 - **Portal read gate (`PACK_DEPLOY_TOKEN`):** `lampasctl manifest` sends `PACK_DEPLOY_TOKEN` (from `.env` or shell, never `PACK_PUBLISH_SECRET`) as `Authorization: Bearer` when comparing against the Portal. The Portal requires this token for `dev` and `beta` channels, non-`STABLE` releases, and every `server-manifest`. Without it, gated reads return `401` and appear as `unavailable` / publish status unknown.
+- **Validation & CI (`validate-pack.yml`):** `validate` detects descriptor-to-lock source-pin drift across `mods/`, `resourcepacks/`, `shaderpacks/`, and `shaders/`, flags stale orphan entries in `pack.lock.json`, and verifies staged `lampas` resource-pack and shader-pack files exist on disk with matching SHA-256 and size. Pushing to `main` or opening a PR runs `.github/workflows/validate-pack.yml` (`lampasctl` typecheck/tests + `--help` check, and pack validation when `PACK_SUBMODULE_TOKEN` is configured).
+- **Server start fallback (`LAMPAS_ALLOW_STALE`):** `lampasctl start` aborts if Portal sync fails unless `--allow-stale` or `LAMPAS_ALLOW_STALE=1` (from env or `<target>/.minecraft-env`) is set.
 
 ## 7. Authorization Boundaries
 

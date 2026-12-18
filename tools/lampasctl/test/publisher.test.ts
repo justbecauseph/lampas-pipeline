@@ -475,6 +475,8 @@ describe("publishRelease", () => {
         portalUrl: "http://localhost:3000",
         publishSecret: "secret-token-123",
         skipFabricMetaCheck: true,
+        allowDirty: true,
+        skipStoreCheck: true,
       });
 
       // Check request sequence:
@@ -551,6 +553,8 @@ describe("publishRelease", () => {
         publishSecret: "secret-token-123",
         channel: "dev",
         skipFabricMetaCheck: true,
+        allowDirty: true,
+        skipStoreCheck: true,
       });
 
       // Exactly 2 calls: prepare and publish (0 PUT uploads!)
@@ -601,6 +605,8 @@ describe("publishRelease", () => {
           portalUrl: "http://localhost:3000",
           publishSecret: "secret-token",
           skipFabricMetaCheck: true,
+          allowDirty: true,
+          skipStoreCheck: true,
         }),
       ).rejects.toThrow("Direct PUT upload failed");
 
@@ -628,6 +634,8 @@ describe("publishRelease", () => {
           publishSecret: "invalid-token",
           channel: "dev",
           skipFabricMetaCheck: true,
+          allowDirty: true,
+          skipStoreCheck: true,
         }),
       ).rejects.toThrow("Blob preparation failed (401 Unauthorized)");
     } finally {
@@ -671,6 +679,8 @@ describe("publishRelease", () => {
           publishSecret: "secret",
           channel: "dev",
           skipFabricMetaCheck: true,
+          allowDirty: true,
+          skipStoreCheck: true,
         }),
       ).rejects.toThrow("Failed to publish release (500 Internal Server Error)");
     } finally {
@@ -695,6 +705,8 @@ describe("publishRelease", () => {
           portalUrl: "http://localhost:3000",
           publishSecret: "secret",
           skipFabricMetaCheck: true,
+          allowDirty: true,
+          skipStoreCheck: true,
         }),
       ).rejects.toThrow(/Manifest Loader mismatch/);
     } finally {

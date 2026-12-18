@@ -11,6 +11,8 @@ import {
   type LocalPublishBlob,
 } from "./blob-publisher";
 import { verifyFabricLoaderCompatibility } from "./fabric-meta-validator";
+import { inspectPackGitState } from "./pack-git";
+import { verifyMinimumLauncherInStore } from "./store-check";
 
 export type ReleaseChannel = "dev" | "beta" | "stable";
 
@@ -24,6 +26,11 @@ export interface PublishOptions {
   channel?: ReleaseChannel | ReleaseChannel[] | string;
   maxConcurrency?: number;
   skipFabricMetaCheck?: boolean;
+  allowDirty?: boolean;
+  skipStoreCheck?: boolean;
+  storeProductId?: string;
+  inspectGitFn?: typeof inspectPackGitState;
+  verifyStoreFn?: typeof verifyMinimumLauncherInStore;
 }
 
 export function resolvePublishChannels(
@@ -116,6 +123,49 @@ export async function publishRelease(options: PublishOptions): Promise<void> {
   ) {
     throw new Error(
       `Manifest Loader mismatch: client declares ${clientManifest.loader?.type}/${clientManifest.loader?.version}, server declares ${serverManifest.loader?.type}/${serverManifest.loader?.version}, release declares ${release.loader?.type}/${release.loader?.version}.`,
+    );
+  }
+
+  // Require a clean committed pack/ tree matching release.gitCommit unless --allow-dirty is set.
+  if (!options.allowDirty) {
+    const inspectGit = options.inspectGitFn ?? inspectPackGitState;
+    const gitState = inspectGit(options.packDir);
+    if (!gitState.isGitRepo || !gitState.commit) {
+      throw new Error(
+        `Refusing to publish: pack directory '${options.packDir}' is not a committed git repository${gitState.error ? ` (${gitState.error})` : ""}. Commit pack/ first, or pass --allow-dirty to override.`,
+      );
+    }
+    if (gitState.isDirty) {
+      const preview = gitState.dirtyEntries.slice(0, 10).join(", ");
+      const more =
+        gitState.dirtyEntries.length > 10
+          ? `, ... (+${gitState.dirtyEntries.length - 10} more)`
+          : "";
+      throw new Error(
+        `Refusing to publish from a dirty pack tree (${gitState.dirtyEntries.length} uncommitted change(s): ${preview}${more}). Commit inside pack/ and re-run 'lampasctl manifest' before publishing, or pass --allow-dirty to override.`,
+      );
+    }
+    if (!release.gitCommit) {
+      throw new Error(
+        `Refusing to publish: manifest/release.json has no gitCommit (manifests were likely generated while pack/ was dirty). Re-run 'lampasctl manifest' on the clean committed pack/ tree (${gitState.commit.slice(0, 12)}), or pass --allow-dirty to override.`,
+      );
+    }
+    if (release.gitCommit !== gitState.commit) {
+      throw new Error(
+        `Refusing to publish: manifest/release.json gitCommit (${release.gitCommit}) does not match pack/ HEAD (${gitState.commit}). Re-run 'lampasctl manifest' before publishing, or pass --allow-dirty to override.`,
+      );
+    }
+    console.log(`[Publish] Verified clean pack git commit ${gitState.commit.slice(0, 12)}`);
+  }
+
+  // Ensure the Microsoft Store listing already carries minimumLauncherVersion unless skipped.
+  if (!options.skipStoreCheck && release.minimumLauncherVersion) {
+    const verifyStore = options.verifyStoreFn ?? verifyMinimumLauncherInStore;
+    const store = await verifyStore(release.minimumLauncherVersion, {
+      productId: options.storeProductId,
+    });
+    console.log(
+      `  ✓ [Store Gate] Microsoft Store lists Lampas Launcher ${store.storeVersion} (product ${store.productId}, satisfies minimum ${release.minimumLauncherVersion})`,
     );
   }
 

@@ -34,6 +34,7 @@ import {
 import { validateLoaderDefinition } from "./validator";
 import { assertServerMotd, assertServerProperties, validateManifestRules } from "./manifest-rules";
 import { verifyFabricLoaderCompatibility } from "./fabric-meta-validator";
+import { inspectPackGitState } from "./pack-git";
 import { resolvePortalBaseUrl } from "./portal";
 
 export const PACK_MANIFEST_SCHEMA_VERSION = 2;
@@ -436,6 +437,10 @@ export async function computeManifests(
     }
   }
 
+  const packGit = inspectPackGitState(options.packDir);
+  const cleanGitCommit =
+    packGit.isGitRepo && !packGit.isDirty && packGit.commit ? packGit.commit : undefined;
+
   const release: ReleaseDescriptor = {
     schemaVersion: 1,
     pack: packConfig.pack.name,
@@ -447,6 +452,7 @@ export async function computeManifests(
     },
     minimumLauncherVersion: packConfig.launcher?.minimum_version || "1.0.0",
     protocol: packConfig.launcher?.protocol || 1,
+    ...(cleanGitCommit ? { gitCommit: cleanGitCommit } : {}),
     created: new Date().toISOString(),
     clientManifest: `${portalBase}/api/v1/releases/${packConfig.pack.version}/client-manifest`,
     serverManifest: `${portalBase}/api/v1/releases/${packConfig.pack.version}/server-manifest`,

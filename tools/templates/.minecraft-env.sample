@@ -5,6 +5,9 @@ PORTAL_URL=https://dev.lampas.town
 # before setting it here; a token the Portal does not accept stops the server from starting.
 # Not PACK_PUBLISH_SECRET, which must never be on this host. Keep this file at mode 0600.
 PACK_DEPLOY_TOKEN=
+# Set LAMPAS_ALLOW_STALE=1 to allow `lampasctl start` to boot the existing installation
+# if Portal synchronization fails (equivalent to passing `--allow-stale`). Default is fail-closed.
+# LAMPAS_ALLOW_STALE=0
 YG_DB_AUTH=peer
 YG_DB_NAME=yggdrasil
 YG_DB_USER=server

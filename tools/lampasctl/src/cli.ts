@@ -95,6 +95,10 @@ Commands:
     --channel <name>    Channel pointer to update (dev | beta | stable, or all if omitted)
     -p, --pack <path>   Pack directory (default: ./pack)
     -m, --manifest <p>  Manifest directory (default: ./manifest)
+    --allow-dirty       Allow publishing when pack/ has uncommitted changes or no gitCommit
+    --skip-store-check  Skip checking Microsoft Store for minimumLauncherVersion
+    --skip-meta-check   Skip upstream Fabric Meta compatibility verification
+    --store-product-id <id> Override Microsoft Store product ID (default: 9P9WWSV7L7RS)
 
   deploy                Deploy a release from Portal to a dedicated Minecraft server
     -t, --target <path> Target Minecraft server directory (default: current directory)
@@ -110,6 +114,7 @@ Commands:
     -t, --target <path> Target Minecraft server directory (default: current directory)
     --no-sync           Skip automatic pack synchronization before launch
     --allow-stale       Allow server launch even if pack synchronization fails
+                        (or set LAMPAS_ALLOW_STALE=1 in env / .minecraft-env)
     --memory <size>     JVM heap size, e.g. 4G (default: computed from detected RAM)
     --gc <g1|zgc>       Garbage collector: g1 | zgc (default: g1)
     --dry-run           Print computed Java command and exit without launching
@@ -167,7 +172,142 @@ Commands:
     --server <path>     Path to server mods folder
     -o, --out <path>    Output directory for pack definitions (default: ./pack)
 
-  help                  Show this help message
+  enrich                Enrich pack.lock.json with Modrinth metadata and rebuild manifests
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -l, --lock <path>   Lockfile path (default: ./pack/pack.lock.json)
+    -o, --out <path>    Manifest output directory (default: ./manifest)
+    --portal <url>      Portal base URL for blob/release URLs
+
+  help [command]        Show this help message (or help for one command)
+`);
+}
+
+const COMMAND_USAGE: Record<string, string> = {
+  version: `version               Show lampasctl version (aliases: -v, --version)`,
+  "self-update": `self-update           Replace this lampasctl binary with a release from GitHub Releases
+    --check             Report whether a newer release exists without installing it
+    -v, --version <ver> Install this exact version (allows reinstalling or downgrading)
+    --prerelease        Include prereleases when looking for the newest release
+    --force             Reinstall the installed version (never downgrades without --version)
+                        (GITHUB_TOKEN or GH_TOKEN raises the GitHub API rate limit)`,
+  add: `add <slug|url|jar>    Add a mod to the pack and auto-update lockfile & manifests
+    -s, --side <side>   Target side: client | server | both (default: both)
+    -v, --version <ver> Pin a Modrinth version or numeric CurseForge file ID
+    --provider <name>   Source for slugs/IDs: modrinth | curseforge | direct (default: modrinth)
+    --id <id>           Descriptor id for a direct URL (default: the jar's fabric.mod.json id)
+    --sha256 <hex>      Expected SHA-256 of a direct URL download; a mismatch aborts the add
+    -p, --pack <path>   Pack directory (default: ./pack)`,
+  remove: `remove <mod-id>       Remove a mod from the pack and auto-update manifests (alias: rm)
+    -p, --pack <path>   Pack directory (default: ./pack)`,
+  resolve: `resolve               Resolve pack definitions into pack.lock.json
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -l, --lock <path>   Lockfile destination (default: ./pack/pack.lock.json)`,
+  validate: `validate              Validate pack definitions, lockfile, and integrity
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -l, --lock <path>   Lockfile destination (default: ./pack/pack.lock.json)
+    --skip-meta-check   Skip upstream Fabric Meta compatibility verification`,
+  manifest: `manifest              Generate client-manifest.json and server-manifest.json
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -l, --lock <path>   Lockfile destination (default: ./pack/pack.lock.json)
+    -o, --out <path>    Manifest output directory (default: ./manifest)
+    --portal <url>      Portal base URL for blob/release URLs
+    -c, --channel <ch>  Portal channel to compare against: dev | beta | stable (default: stable)
+    --no-portal-diff    Skip comparing generated manifests with the Portal release
+    --skip-meta-check   Skip upstream Fabric Meta compatibility verification`,
+  publish: `publish               Publish release and upload blobs to Lampas Portal
+    --portal <url>      Lampas Portal URL (default: PACK_PORTAL_URL, then pack.toml [portal] base_url)
+    --secret <token>    Publish bearer secret token
+    --channel <name>    Channel pointer to update (dev | beta | stable, or all if omitted)
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -m, --manifest <p>  Manifest directory (default: ./manifest)
+    --allow-dirty       Allow publishing when pack/ has uncommitted changes or no gitCommit
+    --skip-store-check  Skip checking Microsoft Store for minimumLauncherVersion
+    --skip-meta-check   Skip upstream Fabric Meta compatibility verification
+    --store-product-id <id> Override Microsoft Store product ID (default: 9P9WWSV7L7RS)`,
+  deploy: `deploy                Deploy a release from Portal to a dedicated Minecraft server
+    -t, --target <path> Target Minecraft server directory (default: current directory)
+    --portal <url>      Lampas Portal URL (default: https://dev.lampas.town)
+    -c, --channel <nam> Release channel pointer (e.g. dev | beta | stable)
+    -v, --version <ver> Specific release version to deploy (overrides channel)
+    --verify <mode>     Verification mode: fast | full (default: fast)
+    --no-backup         Skip automatic world backup before applying mutations
+    Env PACK_DEPLOY_TOKEN: read-only token for Portal channel, release, and manifest reads`,
+  start: `start                 Synchronize and launch a dedicated Minecraft server
+    -t, --target <path> Target Minecraft server directory (default: current directory)
+    --no-sync           Skip automatic pack synchronization before launch
+    --allow-stale       Allow server launch even if pack synchronization fails
+                        (or set LAMPAS_ALLOW_STALE=1 in env / .minecraft-env)
+    --memory <size>     JVM heap size, e.g. 4G (default: computed from detected RAM)
+    --gc <g1|zgc>       Garbage collector: g1 | zgc (default: g1)
+    --dry-run           Print computed Java command and exit without launching
+    --portal <url>      Lampas Portal URL for sync (default: https://dev.lampas.town)
+    -c, --channel <nam> Release channel pointer (e.g. dev | beta | stable)
+    -v, --version <ver> Specific release version to deploy (overrides channel)
+    --no-backup         Skip automatic world backup during deployment
+    --verify <mode>     Verification mode: fast | full (default: fast)
+    -- <extra-jvm-args> Extra JVM arguments appended to the Java command
+    Env PACK_DEPLOY_TOKEN: read-only token for sync's Portal reads (not passed to server)`,
+  monitor: `monitor               Monitor Minecraft server status and dispatch Discord webhooks
+    --host <host>       Server host to ping (default: MC_HOST or 127.0.0.1)
+    -p, --port <port>   Server port to ping (default: MC_PORT or 25576)
+    --public-address <addr> Public server address advertised in embeds (default: play.lampas.town:25576)
+    --webhook <url>     Discord webhook URL (default: DISCORD_WEBHOOK_URL or from .minecraft-env)
+    --state-file <path> Path to monitor state JSON file (default: ~/.lampas-monitor-state.json)
+    --interval <sec>    Polling interval in seconds (default: 10)
+    --threshold <num>   Consecutive failure count before declaring OFFLINE (default: 2)
+    --once              Perform a single ping probe and exit (exit code 0 if online, 1 if offline)`,
+  restart: `restart               Perform scheduled or immediate Minecraft server restart
+    --service <name>    Systemd service name to restart (default: lampas-server.service)
+    --countdown <min>   Countdown duration in minutes (default: 5)
+    --immediate         Skip countdown warnings and restart immediately
+    --rcon-host <host>  Minecraft RCON host (default: RCON_HOST, 127.0.0.1)
+    -p, --rcon-port <p> Minecraft RCON port (default: RCON_PORT, server.properties, 25575)
+    --rcon-password <p> Minecraft RCON password (default: RCON_PASSWORD or server.properties)
+    --dry-run           Perform countdown & RCON notices but skip systemctl restart
+    -t, --target <path> Target Minecraft server directory (default: current directory)`,
+  recover: `recover               Recover an interrupted deployment transaction on a Minecraft server
+    -t, --target <path> Target Minecraft server directory (default: current directory)`,
+  install: `install               Synchronize a Minecraft instance directory to a manifest
+    -m, --manifest <p>  Path to client-manifest.json or server-manifest.json
+    -t, --target <path> Target Minecraft instance directory
+    --portal <url>      Lampas Portal base URL (optional)
+    --verify <mode>     Verification mode: fast | full (default: fast)`,
+  "check-updates": `check-updates         Check Modrinth & CurseForge for newer upstream releases
+    -p, --pack <path>   Pack directory (default: ./pack)
+    --apply             Automatically update TOML descriptors with latest version IDs
+    --force             Ignore blacklist rules for this invocation only ([[hold]] rules still apply)
+    --markdown <path>   Write markdown summary to file (useful for GitHub Actions / PRs)`,
+  diff: `diff                  Compare two pack manifests for added/removed/updated mods & size delta
+    --from <path>       Base manifest (e.g. previous release client-manifest.json)
+    --to <path>         Target manifest (e.g. new release client-manifest.json)
+    --markdown <path>   Write markdown diff to file`,
+  import: `import                Bootstrap pack definitions from existing mod folders
+    --client <path>     Path to client mods folder
+    --server <path>     Path to server mods folder
+    -o, --out <path>    Output directory for pack definitions (default: ./pack)`,
+  enrich: `enrich                Enrich pack.lock.json with Modrinth metadata and rebuild manifests
+    -p, --pack <path>   Pack directory (default: ./pack)
+    -l, --lock <path>   Lockfile path (default: ./pack/pack.lock.json)
+    -o, --out <path>    Manifest output directory (default: ./manifest)
+    --portal <url>      Portal base URL for blob/release URLs`,
+};
+
+export function printCommandUsage(command?: string) {
+  const normalized = command === "rm" ? "remove" : command;
+  const section = normalized ? COMMAND_USAGE[normalized] : undefined;
+  if (!section) {
+    printUsage();
+    return;
+  }
+  console.log(`
+Lampas Modpack Distribution CLI (lampasctl v${getLampasctlVersion()})
+
+Usage:
+  lampasctl ${section}
+
+Global options:
+  -h, --help            Show help for this command
+  --verbose             Print per-item progress
 `);
 }
 
@@ -199,7 +339,12 @@ export function parseArgs(args: string[]): ParsedArgs {
     return { command: "version", positional: [], flags: {}, extra };
   }
   if (first === "--help" || first === "-h" || first === "help") {
-    return { command: "help", positional: [], flags: {}, extra };
+    return {
+      command: "help",
+      positional: first === "help" ? mainArgs.slice(1) : [],
+      flags: {},
+      extra,
+    };
   }
 
   const command = first;
@@ -219,8 +364,11 @@ export function parseArgs(args: string[]): ParsedArgs {
   };
 
   const BOOLEAN_FLAGS = new Set([
+    "help",
     "no-sync",
     "allow-stale",
+    "allow-dirty",
+    "skip-store-check",
     "dry-run",
     "no-backup",
     "no-portal-diff",
@@ -280,6 +428,12 @@ async function main() {
   // Global flag: strip it so per-command flag checks do not reject it.
   setVerbose(flags.verbose === "true");
   delete flags.verbose;
+
+  if (command !== "help" && flags.help === "true") {
+    printCommandUsage(command);
+    return;
+  }
+
   const rootDir = process.cwd();
   if (process.platform === "win32") {
     cleanupPreviousExecutables();
@@ -293,10 +447,6 @@ async function main() {
       }
 
       case "self-update": {
-        if (flags.help === "true") {
-          printUsage();
-          break;
-        }
         const allowed = new Set(["check", "version", "prerelease", "force"]);
         const unknown = Object.keys(flags).filter((key) => !allowed.has(key));
         if (positional.length > 0 || unknown.length > 0) {
@@ -474,6 +624,10 @@ async function main() {
           portalUrl,
           publishSecret,
           channel,
+          allowDirty: flags["allow-dirty"] === "true",
+          skipStoreCheck: flags["skip-store-check"] === "true",
+          skipFabricMetaCheck: flags["skip-meta-check"] === "true",
+          storeProductId: flags["store-product-id"],
         });
         break;
       }
@@ -684,7 +838,7 @@ async function main() {
 
       case "help":
       default:
-        printUsage();
+        printCommandUsage(command === "help" ? positional[0] : undefined);
         break;
     }
   } catch (err: any) {

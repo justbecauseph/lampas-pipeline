@@ -101,6 +101,8 @@ export async function startServer(options: StartOptions = {}): Promise<number> {
 
   // a. Load .minecraft-env if it exists (existing process.env keys are preserved)
   loadMinecraftEnv(targetDir);
+  const envAllowStale = /^(1|true|yes)$/i.test((process.env.LAMPAS_ALLOW_STALE ?? "").trim());
+  const allowStale = Boolean(options.allowStale) || envAllowStale;
 
   // b. Synchronize Pack via deployServer
   if (!options.noSync) {
@@ -124,13 +126,16 @@ export async function startServer(options: StartOptions = {}): Promise<number> {
       });
     } catch (err: any) {
       console.error(`[Starter Error] Pack deployment failed: ${err.message}`);
-      if (!options.allowStale) {
+      if (!allowStale) {
         console.error(
-          "[Starter Error] Aborting server launch to prevent inconsistent state. (Use --allow-stale or --no-sync to bypass)",
+          "[Starter Error] Aborting server launch to prevent inconsistent state. (Use --allow-stale or --no-sync to bypass) — or set LAMPAS_ALLOW_STALE=1.",
         );
         if (options.exitOnError !== false) process.exit(1);
         return 1;
       } else {
+        if (!options.allowStale && envAllowStale) {
+          console.log("[Starter Warning] Stale fallback enabled via LAMPAS_ALLOW_STALE.");
+        }
         console.log(
           "[Starter Warning] Deployment failed. Attempting transaction recovery before stale launch (--allow-stale enabled)...",
         );

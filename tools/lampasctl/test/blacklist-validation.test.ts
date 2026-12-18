@@ -215,7 +215,11 @@ describe("blacklist validation", () => {
       const fixture = setupFixture({
         ...(blacklist === undefined ? {} : { blacklist }),
         descriptors: [
-          { directory: "mods", filename: "existing.toml", content: "not valid TOML =" },
+          {
+            directory: "mods",
+            filename: "existing.toml",
+            content: descriptorProvider("modrinth", 'project_id = "p"\nversion_id = "v"'),
+          },
         ],
         lockArtifacts: {
           existing: resolvedArtifact({ type: "modrinth", projectId: "p", versionId: "v" }),

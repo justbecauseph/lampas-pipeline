@@ -3,6 +3,22 @@
 All notable changes to the `lampasctl` command-line distribution tool are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0] - 2026-12-18
+
+### Added
+
+- `publish` requires `pack/` to be a clean committed git tree whose `HEAD` matches `manifest/release.json` `gitCommit` (override with `--allow-dirty`).
+- `manifest` populates `release.json` `gitCommit` from `pack/` `HEAD` when the `pack/` working tree is clean.
+- `publish` checks the public Microsoft Store Display Catalog (`--store-product-id`, default `9P9WWSV7L7RS`) to confirm an installable Store package satisfies `minimumLauncherVersion` before uploading blobs or publishing metadata (override with `--skip-store-check`).
+- `validate` detects descriptor-to-lock source-pin drift across `mods/`, `resourcepacks/`, `shaderpacks/`, and `shaders/`, flags stale orphan entries in `pack.lock.json`, and verifies staged `lampas` resource-pack and shader-pack files exist on disk and match their locked SHA-256 and size.
+- `start` honors `LAMPAS_ALLOW_STALE=1` (from process env or `.minecraft-env`) as an operator fallback equivalent to `--allow-stale`.
+- Restored `.github/workflows/validate-pack.yml` to gate PRs and pushes on `lampasctl` typecheck/tests, subcommand `--help` safety, `lampasctl validate`, and `manifest` `gitCommit` provenance.
+
+### Fixed
+
+- Subcommands now honor `--help` and `-h` without executing side effects (`start --help`, `manifest --help`, `publish --help`, etc.), and `help <command>` prints command-specific usage.
+- `publish` passes `--skip-meta-check` through to `publishRelease`.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added

@@ -566,6 +566,11 @@ describe("validate reads fabric.mod.json from lockfile artifacts", () => {
       const filename = `${entry.fixture}.jar`;
       const bytes = jarBytes(fixture(entry.fixture));
       fs.writeFileSync(path.join(packDir, "custom", filename), bytes);
+      fs.writeFileSync(
+        path.join(packDir, "mods", `${entry.id}.toml`),
+        `name = "${entry.id}"\nside = "${entry.side}"\n\n[provider]\ntype = "lampas"\nfile = "custom/${filename}"\n`,
+        "utf-8",
+      );
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       artifacts[entry.id] = {
         id: entry.id,

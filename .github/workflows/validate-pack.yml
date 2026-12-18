@@ -1,0 +1,112 @@
+name: Validate Modpack & lampasctl
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lampasctl-ci:
+    name: lampasctl Typecheck, Tests & CLI Help Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun (pinned)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run Full Test Suite
+        run: bun test
+
+      - name: Subcommand --help Safety Check
+        run: |
+          bun run lampasctl --help
+          bun run lampasctl validate --help
+          bun run lampasctl manifest --help
+          bun run lampasctl publish --help
+          bun run lampasctl start --help
+          bun run lampasctl version
+
+  validate-pack:
+    name: Validate Pack Definitions, Lock & Manifests
+    runs-on: ubuntu-latest
+    needs: lampasctl-ci
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Check pack submodule token
+        id: pack-auth
+        env:
+          PACK_SUBMODULE_TOKEN: ${{ secrets.PACK_SUBMODULE_TOKEN }}
+        run: |
+          if [ -n "$PACK_SUBMODULE_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=PACK_SUBMODULE_TOKEN not set::Skipping private pack/ submodule validation. Add a fine-grained PAT with contents:read on justbecauseph/lampas2-pack as repository secret PACK_SUBMODULE_TOKEN to enable this gate."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.pack-auth.outputs.configured == 'true'
+        uses: actions/checkout@v7
+
+      - name: Checkout private pack submodule
+        if: steps.pack-auth.outputs.configured == 'true'
+        env:
+          PACK_SUBMODULE_TOKEN: ${{ secrets.PACK_SUBMODULE_TOKEN }}
+        run: |
+          AUTH_B64=$(printf 'x-access-token:%s' "$PACK_SUBMODULE_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/justbecauseph/lampas2-pack.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+              submodule update --init --depth 1 pack
+          if [ ! -f pack/pack.toml ]; then
+            echo "::error::Private submodule pack/ (justbecauseph/lampas2-pack) was not checked out."
+            exit 1
+          fi
+
+      - name: Cache Modrinth/CurseForge artifact downloads
+        if: steps.pack-auth.outputs.configured == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .lampas/cache
+          key: lampas-mod-cache-${{ runner.os }}-${{ hashFiles('pack/pack.lock.json') }}
+          restore-keys: |
+            lampas-mod-cache-${{ runner.os }}-
+
+      - name: Setup Bun (pinned)
+        if: steps.pack-auth.outputs.configured == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install dependencies
+        if: steps.pack-auth.outputs.configured == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Validate pack definitions, lockfile, pin drift & mod metadata
+        if: steps.pack-auth.outputs.configured == 'true'
+        run: bun run lampasctl validate
+
+      - name: Build manifests & verify gitCommit provenance
+        if: steps.pack-auth.outputs.configured == 'true'
+        run: |
+          bun run lampasctl manifest --no-portal-diff --skip-meta-check
+          EXPECTED_COMMIT=$(git -C pack rev-parse HEAD)
+          ACTUAL_COMMIT=$(bun -e 'const r = await Bun.file("manifest/release.json").json(); console.log(r.gitCommit ?? "");')
+          if [ -z "$ACTUAL_COMMIT" ] || [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
+            echo "::error::manifest/release.json gitCommit ('$ACTUAL_COMMIT') did not match pack HEAD ('$EXPECTED_COMMIT')."
+            exit 1
+          fi
+          echo "Verified release.json gitCommit=$ACTUAL_COMMIT"
