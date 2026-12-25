@@ -794,6 +794,7 @@ The sync step authenticates its Portal metadata reads with `PACK_DEPLOY_TOKEN` (
 - **Tuned JVM Profiles**:
   - **G1**: Aikar's profile (`-XX:G1ReservePercent=15`, `-XX:MaxTenuringThreshold=1`), shifting to large-heap parameters (`G1NewSizePercent=40`, `G1HeapRegionSize=16M`, `InitiatingHeapOccupancyPercent=20`) when heap exceeds 12 GiB.
   - **Generational ZGC**: Enabled via `--gc zgc` (`-XX:+UseZGC`).
+  - **Java 25+ Validation & Discovery**: Checks the Java major version (`release` file, falling back to `java -version`) across `JAVA_BIN`, `JAVA_HOME`, SDKMAN, all `PATH` entries, and standard OS JVM directories. An incompatible `JAVA_HOME` (for example JDK 17) is skipped with a warning while searching for Java 25+; an explicit `JAVA_BIN` below Java 25 or the absence of any Java 25+ installation aborts launch before spawning the JVM.
   - **JDK 25 Ergonomics**: Compiler and GC thread counts are left to JDK 25 ergonomics (`ParallelGCThreads`, `ConcGCThreads`, and `CICompilerCount` are unpinned).
   - **Compact Object Headers**: Enabled by default via `-XX:+UnlockExperimentalVMOptions -XX:+UseCompactObjectHeaders` (disable via `LAMPAS_COMPACT_HEADERS=0`).
   - **Transparent Huge Pages (THP)**: Auto-detected via `/sys/kernel/mm/transparent_hugepage/enabled` (`always` or `madvise`).

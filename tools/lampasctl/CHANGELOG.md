@@ -3,6 +3,12 @@
 All notable changes to the `lampasctl` command-line distribution tool are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `start` now verifies that the selected Java runtime is Java 25 or newer (reading the JDK `release` file with a `java -version` fallback) instead of trusting `JAVA_HOME` or the first `java` on `PATH` blindly. If `JAVA_HOME`, SDKMAN `current`, or an earlier `PATH` entry points to an older JDK (such as Java 17), `start` logs a warning, skips it, and searches remaining `PATH` entries, SDKMAN candidates, and standard OS JVM directories for Java 25+. An explicit `JAVA_BIN` below Java 25 or a host with no Java 25+ fails before launching the JVM with an error listing the skipped runtimes.
+
 ## [1.12.0] - 2026-12-18
 
 ### Added

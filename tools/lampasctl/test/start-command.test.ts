@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { loadMinecraftEnv, serverProcessEnv } from "../src/launcher/start";
+import { loadMinecraftEnv, serverProcessEnv, startServer } from "../src/launcher/start";
+import { resolveJavaBinary } from "../src/launcher/java";
 
 const cliPath = path.resolve(__dirname, "../src/cli.ts");
 
@@ -462,6 +463,150 @@ describe("lampasctl start CLI command", () => {
       expect(smallHostRes.status).toBe(1);
       expect(smallHostRes.stderr).toContain("[Starter Error] Computed heap");
       expect(smallHostRes.stderr).toContain("is below the 2G minimum for this modpack.");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  test("rejects explicit JAVA_BIN pointing to Java 17 before launching", () => {
+    const ctx = setupServerDir();
+    try {
+      ctx.createManagedRuntime();
+      const isWin = process.platform === "win32";
+      const oldJdkDir = path.join(ctx.serverDir, "jdk-17");
+      const oldBinDir = path.join(oldJdkDir, "bin");
+      fs.mkdirSync(oldBinDir, { recursive: true });
+      fs.writeFileSync(path.join(oldJdkDir, "release"), 'JAVA_VERSION="17.0.21"\n');
+      const oldJavaBin = path.join(oldBinDir, isWin ? "java.bat" : "java");
+      if (isWin) {
+        fs.writeFileSync(oldJavaBin, "@echo off\r\necho MOCK JAVA LAUNCHED: %*\r\nexit /b 0\r\n");
+      } else {
+        fs.writeFileSync(
+          oldJavaBin,
+          '#!/usr/bin/env bash\necho MOCK JAVA LAUNCHED: "$@"\nexit 0\n',
+        );
+        fs.chmodSync(oldJavaBin, 0o755);
+      }
+
+      const res = runLampasctl(["start", "--target", ctx.serverDir, "--no-sync", "--dry-run"], {
+        env: { JAVA_BIN: oldJavaBin },
+      });
+
+      expect(res.status).toBe(1);
+      expect(res.stderr).toContain("[Starter Error]");
+      expect(res.stderr).toContain("JAVA_BIN");
+      expect(res.stderr).toContain("17.0.21");
+      expect(res.stderr).toContain("Java 25 or newer is required");
+      expect(res.stdout).not.toContain("MOCK JAVA LAUNCHED");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  test("skips JAVA_HOME pointing to Java 17 and launches Java 25 from PATH", () => {
+    const ctx = setupServerDir();
+    try {
+      ctx.createManagedRuntime();
+      const isWin = process.platform === "win32";
+
+      const jdk17Dir = path.join(ctx.serverDir, "jdk-17");
+      fs.mkdirSync(path.join(jdk17Dir, "bin"), { recursive: true });
+      fs.writeFileSync(path.join(jdk17Dir, "release"), 'JAVA_VERSION="17.0.21.1"\n');
+      const jdk17Bin = path.join(jdk17Dir, "bin", isWin ? "java.exe" : "java");
+      fs.writeFileSync(jdk17Bin, "fake-jdk-17");
+      if (!isWin) fs.chmodSync(jdk17Bin, 0o755);
+
+      const jdk25Dir = path.join(ctx.serverDir, "jdk-25");
+      const jdk25BinDir = path.join(jdk25Dir, "bin");
+      fs.mkdirSync(jdk25BinDir, { recursive: true });
+      fs.writeFileSync(path.join(jdk25Dir, "release"), 'JAVA_VERSION="25.0.5.1"\n');
+      const jdk25Bin = path.join(jdk25BinDir, isWin ? "java.bat" : "java");
+      if (isWin) {
+        fs.writeFileSync(jdk25Bin, "@echo off\r\necho MOCK JAVA 25 LAUNCHED: %*\r\nexit /b 0\r\n");
+      } else {
+        fs.writeFileSync(
+          jdk25Bin,
+          '#!/usr/bin/env bash\necho MOCK JAVA 25 LAUNCHED: "$@"\nexit 0\n',
+        );
+        fs.chmodSync(jdk25Bin, 0o755);
+      }
+
+      const env: Record<string, string> = {};
+      for (const [k, v] of Object.entries(process.env)) {
+        if (
+          v !== undefined &&
+          k.toUpperCase() !== "JAVA_BIN" &&
+          k.toUpperCase() !== "JAVA_HOME" &&
+          k.toUpperCase() !== "PATH" &&
+          k.toUpperCase() !== "HOME"
+        ) {
+          env[k] = v;
+        }
+      }
+      env.HOME = path.join(ctx.serverDir, "empty-home");
+      env.JAVA_HOME = jdk17Dir;
+      env.PATH = `${jdk25BinDir}${path.delimiter}${process.env.PATH ?? ""}`;
+
+      const proc = spawnSync(
+        "bun",
+        ["run", cliPath, "start", "--target", ctx.serverDir, "--no-sync"],
+        { env, encoding: "utf-8" },
+      );
+
+      expect(proc.status).toBe(0);
+      expect(proc.stdout).toContain(
+        "[Starter Warning] Skipping JAVA_HOME (Java 17.0.21.1; requires Java 25+):",
+      );
+      expect(proc.stdout).toContain(`[Starter] Using Java: ${jdk25Bin} (Java 25.0.5.1)`);
+      expect(proc.stdout).toContain("MOCK JAVA 25 LAUNCHED:");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  test("fails cleanly when JAVA_HOME is Java 17 and no Java 25+ is installed", async () => {
+    const ctx = setupServerDir();
+    try {
+      ctx.createManagedRuntime();
+      const isWin = process.platform === "win32";
+      const jdk17Dir = path.join(ctx.serverDir, "jdk-17");
+      fs.mkdirSync(path.join(jdk17Dir, "bin"), { recursive: true });
+      fs.writeFileSync(path.join(jdk17Dir, "release"), 'JAVA_VERSION="17.0.21.1"\n');
+      const jdk17Bin = path.join(jdk17Dir, "bin", isWin ? "java.exe" : "java");
+      fs.writeFileSync(jdk17Bin, "fake-jdk-17");
+      if (!isWin) fs.chmodSync(jdk17Bin, 0o755);
+
+      const errors: string[] = [];
+      const origError = console.error;
+      const origLog = console.log;
+      console.error = (...args: unknown[]) => errors.push(args.map(String).join(" "));
+      console.log = () => {};
+      let code: number;
+      try {
+        code = await startServer({
+          targetDir: ctx.serverDir,
+          noSync: true,
+          dryRun: true,
+          exitOnError: false,
+          resolveJavaFn: () =>
+            resolveJavaBinary({
+              env: { JAVA_HOME: jdk17Dir, PATH: "" },
+              platform: process.platform,
+              home: path.join(ctx.serverDir, "empty-home"),
+              systemSearchDirs: [],
+            }),
+        });
+      } finally {
+        console.error = origError;
+        console.log = origLog;
+      }
+
+      expect(code).toBe(1);
+      const combined = errors.join("\n");
+      expect(combined).toContain("[Starter Error]");
+      expect(combined).toContain("Java 25 or newer is required");
+      expect(combined).toContain("JAVA_HOME");
+      expect(combined).toContain("17.0.21.1");
     } finally {
       ctx.cleanup();
     }

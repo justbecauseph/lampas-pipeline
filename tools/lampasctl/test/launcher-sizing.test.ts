@@ -11,7 +11,16 @@ import {
   readCgroupLimits,
   readThpMode,
 } from "../src/launcher/host";
-import { findJavaBinary, isOracleGraalvm } from "../src/launcher/java";
+import {
+  detectJavaVersion,
+  findJavaBinary,
+  isOracleGraalvm,
+  MIN_JAVA_MAJOR,
+  parseJavaVersionFromOutput,
+  parseJavaVersionFromRelease,
+  parseJavaVersionString,
+  resolveJavaBinary,
+} from "../src/launcher/java";
 import { buildJvmFlags, MIN_HEAP, planHeap } from "../src/launcher/jvm-flags";
 
 const isWin = process.platform === "win32";
@@ -278,6 +287,7 @@ describe("launcher sizing and JVM flag planning", () => {
       const homeRes = findJavaBinary(
         { JAVA_BIN: path.join(tempDir, "missing-bin"), JAVA_HOME: javaHomeDir },
         process.platform,
+        path.join(tempDir, "empty-home"),
       );
       expect(homeRes).toBe(expectedHomeJava);
 
@@ -320,6 +330,343 @@ describe("launcher sizing and JVM flag planning", () => {
       // 5. Fallback to 'java'
       const fallbackRes = findJavaBinary({ PATH: "" }, "linux", path.join(tempDir, "empty-home"));
       expect(fallbackRes).toBe("java");
+
+      // 6. JAVA_HOME with Java 17 is skipped when PATH has Java 25
+      const jdk17Bin = makeJdk(
+        tempDir,
+        "jdk-17",
+        'IMPLEMENTOR="Microsoft"\nJAVA_VERSION="17.0.21.1"\n',
+        isWin ? "java.exe" : "java",
+      );
+      const jdk25Bin = makeJdk(
+        tempDir,
+        "jdk-25",
+        'IMPLEMENTOR="Azul Systems, Inc."\nJAVA_VERSION="25.0.5.1"\n',
+        isWin ? "java.exe" : "java",
+      );
+      const skippedHomeRes = findJavaBinary(
+        {
+          JAVA_HOME: path.join(tempDir, "jdk-17"),
+          PATH: `${path.dirname(jdk17Bin)}${path.delimiter}${path.dirname(jdk25Bin)}`,
+        },
+        process.platform,
+        path.join(tempDir, "empty-home"),
+      );
+      expect(skippedHomeRes).toBe(jdk25Bin);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test("Java version parsers handle modern, legacy 1.x, release files, and -version output", () => {
+    expect(parseJavaVersionString("25.0.5.1")).toEqual({ major: 25, raw: "25.0.5.1" });
+    expect(parseJavaVersionString("17.0.21")).toEqual({ major: 17, raw: "17.0.21" });
+    expect(parseJavaVersionString("25")).toEqual({ major: 25, raw: "25" });
+    expect(parseJavaVersionString("25-ea")).toEqual({ major: 25, raw: "25-ea" });
+    expect(parseJavaVersionString("1.8.0_402")).toEqual({ major: 8, raw: "1.8.0_402" });
+    expect(parseJavaVersionString("")).toBeNull();
+    expect(parseJavaVersionString("not-a-version")).toBeNull();
+
+    expect(
+      parseJavaVersionFromRelease('IMPLEMENTOR="Microsoft"\nJAVA_VERSION="17.0.21.1"\n'),
+    ).toEqual({ major: 17, raw: "17.0.21.1" });
+    expect(parseJavaVersionFromRelease("JAVA_VERSION=25.0.2\n")).toEqual({
+      major: 25,
+      raw: "25.0.2",
+    });
+    expect(parseJavaVersionFromRelease('IMPLEMENTOR="Unknown"\n')).toBeNull();
+
+    expect(
+      parseJavaVersionFromOutput(
+        'openjdk version "25.0.5.1" 2026-11-17 LTS\nOpenJDK Runtime Environment Zulu25.38+201-CA\n',
+      ),
+    ).toEqual({ major: 25, raw: "25.0.5.1" });
+    expect(parseJavaVersionFromOutput('java version "1.8.0_431"\n')).toEqual({
+      major: 8,
+      raw: "1.8.0_431",
+    });
+    expect(parseJavaVersionFromOutput("MOCK JAVA LAUNCHED: -version\n")).toBeNull();
+  });
+
+  test("detectJavaVersion reads release file first and falls back to -version", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-test-detect-java-"));
+    try {
+      const releaseBin = makeJdk(
+        tempDir,
+        "from-release",
+        'JAVA_VERSION="25.0.5.1"\n',
+        isWin ? "java.exe" : "java",
+      );
+      expect(detectJavaVersion(releaseBin)).toEqual({ major: 25, raw: "25.0.5.1" });
+
+      const shimBin = path.join(tempDir, isWin ? "java-shim.bat" : "java-shim.sh");
+      if (isWin) {
+        fs.writeFileSync(
+          shimBin,
+          '@echo off\r\necho openjdk version "17.0.21" 2026-11-17 LTS 1>&2\r\nexit /b 0\r\n',
+        );
+      } else {
+        fs.writeFileSync(
+          shimBin,
+          "#!/usr/bin/env bash\necho 'openjdk version \"17.0.21\" 2026-11-17 LTS' >&2\nexit 0\n",
+        );
+        fs.chmodSync(shimBin, 0o755);
+      }
+      expect(detectJavaVersion(shimBin)).toEqual({ major: 17, raw: "17.0.21" });
+
+      const placeholderNoRelease = makeJdk(
+        tempDir,
+        "placeholder",
+        null,
+        isWin ? "java.exe" : "java",
+      );
+      expect(detectJavaVersion(placeholderNoRelease)).toBeNull();
+
+      // Non-zero exit code from -version must be rejected even if stderr contains version "...".
+      const failingBin = path.join(tempDir, isWin ? "failing-java.bat" : "failing-java.sh");
+      if (isWin) {
+        fs.writeFileSync(
+          failingBin,
+          '@echo off\r\necho error: requires version "25.0.0" 1>&2\r\nexit /b 1\r\n',
+        );
+      } else {
+        fs.writeFileSync(
+          failingBin,
+          "#!/usr/bin/env bash\necho 'error: requires version \"25.0.0\"' >&2\nexit 1\n",
+        );
+        fs.chmodSync(failingBin, 0o755);
+      }
+      expect(detectJavaVersion(failingBin)).toBeNull();
+
+      // Probe subprocesses must not receive PACK_DEPLOY_TOKEN, JAVA_TOOL_OPTIONS, or _JAVA_OPTIONS.
+      const envCheckMarker = path.join(tempDir, "probe-env.txt");
+      const envShim = path.join(tempDir, isWin ? "env-shim.bat" : "env-shim.sh");
+      if (isWin) {
+        fs.writeFileSync(
+          envShim,
+          [
+            "@echo off",
+            `> "${envCheckMarker}" echo TOKEN=[%PACK_DEPLOY_TOKEN%] TOOL=[%JAVA_TOOL_OPTIONS%] OPT=[%_JAVA_OPTIONS%]`,
+            'echo openjdk version "25.0.5" 2026-11-17 LTS 1>&2',
+            "exit /b 0",
+            "",
+          ].join("\r\n"),
+        );
+      } else {
+        fs.writeFileSync(
+          envShim,
+          [
+            "#!/usr/bin/env bash",
+            `printf 'TOKEN=[%s] TOOL=[%s] OPT=[%s]\\n' "\${PACK_DEPLOY_TOKEN:-}" "\${JAVA_TOOL_OPTIONS:-}" "\${_JAVA_OPTIONS:-}" > "${envCheckMarker}"`,
+            "echo 'openjdk version \"25.0.5\" 2026-11-17 LTS' >&2",
+            "exit 0",
+            "",
+          ].join("\n"),
+        );
+        fs.chmodSync(envShim, 0o755);
+      }
+      const envDetected = detectJavaVersion(envShim, process.platform, {
+        ...process.env,
+        PACK_DEPLOY_TOKEN: "secret-probe-token",
+        JAVA_TOOL_OPTIONS: "-XX:+InvalidFlag",
+        _JAVA_OPTIONS: "-XX:+AlsoInvalid",
+      });
+      expect(envDetected).toEqual({ major: 25, raw: "25.0.5" });
+      expect(fs.readFileSync(envCheckMarker, "utf-8").trim()).toBe("TOKEN=[] TOOL=[] OPT=[]");
+
+      // On Windows, a batch path containing '&' must not break or execute shell operators.
+      if (isWin) {
+        const ampDir = path.join(tempDir, "lampas&test");
+        fs.mkdirSync(ampDir, { recursive: true });
+        const ampBin = path.join(ampDir, "java.bat");
+        fs.writeFileSync(
+          ampBin,
+          '@echo off\r\necho openjdk version "25.0.5" 2026-11-17 LTS 1>&2\r\nexit /b 0\r\n',
+        );
+        expect(detectJavaVersion(ampBin, "win32")).toEqual({ major: 25, raw: "25.0.5" });
+      }
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test("resolveJavaBinary enforces MIN_JAVA_MAJOR across JAVA_BIN, JAVA_HOME, SDKMAN, PATH, and system dirs", () => {
+    expect(MIN_JAVA_MAJOR).toBe(25);
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "lampas-test-resolve-java-"));
+    try {
+      const exeName = isWin ? "java.exe" : "java";
+      const emptyHome = path.join(tempDir, "empty-home");
+      const jdk17Bin = makeJdk(
+        tempDir,
+        "jdk-17",
+        'IMPLEMENTOR="Microsoft"\nJAVA_VERSION="17.0.21.1"\n',
+        exeName,
+      );
+      const jdk21Bin = makeJdk(
+        tempDir,
+        "jdk-21",
+        'IMPLEMENTOR="Azul Systems, Inc."\nJAVA_VERSION="21.0.9"\n',
+        exeName,
+      );
+      const jdk25Bin = makeJdk(
+        tempDir,
+        "jdk-25",
+        'IMPLEMENTOR="Azul Systems, Inc."\nJAVA_VERSION="25.0.5.1"\n',
+        exeName,
+      );
+
+      // 1. JAVA_HOME set to JDK 17 is skipped (and deduplicated with PATH[0]) in favor of PATH JDK 25.
+      const homeSkipped = resolveJavaBinary({
+        env: {
+          JAVA_HOME: path.join(tempDir, "jdk-17"),
+          PATH: [path.dirname(jdk17Bin), path.dirname(jdk21Bin), path.dirname(jdk25Bin)].join(
+            path.delimiter,
+          ),
+        },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      expect(homeSkipped.javaBin).toBe(jdk25Bin);
+      expect(homeSkipped.source).toBe("PATH");
+      expect(homeSkipped.version).toEqual({ major: 25, raw: "25.0.5.1" });
+      expect(homeSkipped.skipped).toEqual([
+        { path: jdk17Bin, source: "JAVA_HOME", version: { major: 17, raw: "17.0.21.1" } },
+        { path: jdk21Bin, source: "PATH", version: { major: 21, raw: "21.0.9" } },
+      ]);
+
+      // 2. JAVA_HOME set to JDK 25 is used directly.
+      const home25 = resolveJavaBinary({
+        env: { JAVA_HOME: path.join(tempDir, "jdk-25") },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      expect(home25.javaBin).toBe(jdk25Bin);
+      expect(home25.source).toBe("JAVA_HOME");
+      expect(home25.skipped).toEqual([]);
+
+      // 3. JAVA_HOME set to JDK 17 with no Java 25+ available fails with clear error.
+      const onlyOld = resolveJavaBinary({
+        env: { JAVA_HOME: path.join(tempDir, "jdk-17"), PATH: "" },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      expect(onlyOld.javaBin).toBeNull();
+      expect(onlyOld.error).toContain("Java 25 or newer is required");
+      expect(onlyOld.error).toContain("JAVA_HOME");
+      expect(onlyOld.error).toContain("17.0.21.1");
+
+      // 4. Explicit JAVA_BIN pointing to JDK 17 fails closed even when JDK 25 is in JAVA_HOME/PATH.
+      const badBin = resolveJavaBinary({
+        env: {
+          JAVA_BIN: jdk17Bin,
+          JAVA_HOME: path.join(tempDir, "jdk-25"),
+          PATH: path.dirname(jdk25Bin),
+        },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      expect(badBin.javaBin).toBeNull();
+      expect(badBin.error).toContain("JAVA_BIN");
+      expect(badBin.error).toContain("17.0.21.1");
+      expect(badBin.error).toContain("Java 25");
+
+      // 5. SDKMAN current is JDK 21 -> skips current and picks another installed JDK 25 candidate.
+      const sdkHome = path.join(tempDir, "sdk-home");
+      const sdkRoot = path.join(sdkHome, ".sdkman", "candidates", "java");
+      const sdkCurrent = makeJdk(sdkRoot, "current", 'JAVA_VERSION="21.0.5"\n', "java");
+      const sdk25 = makeJdk(
+        sdkRoot,
+        "25.0.2-graal",
+        'IMPLEMENTOR="Oracle Corporation"\nJAVA_VERSION="25.0.2"\nGRAALVM_VERSION="25.0.2"\n',
+        "java",
+      );
+      const sdkRes = resolveJavaBinary({
+        env: { PATH: "" },
+        platform: "linux",
+        home: sdkHome,
+        systemSearchDirs: [],
+      });
+      expect(sdkRes.javaBin).toBe(sdk25);
+      expect(sdkRes.source).toBe("SDKMAN");
+      expect(sdkRes.skipped).toEqual([
+        { path: sdkCurrent, source: "SDKMAN", version: { major: 21, raw: "21.0.5" } },
+      ]);
+
+      // 6. System JVM dir scan prefers exact major 25 (GA over -ea, highest patch) over 26 when JAVA_HOME is 17.
+      const sysRoot = path.join(tempDir, "system-jvms");
+      makeJdk(sysRoot, "jdk-25-ea", 'JAVA_VERSION="25-ea"\n', exeName);
+      makeJdk(sysRoot, "jdk-25.0.2", 'JAVA_VERSION="25.0.2"\n', exeName);
+      const sys25Latest = makeJdk(sysRoot, "jdk-25.0.5", 'JAVA_VERSION="25.0.5"\n', exeName);
+      makeJdk(sysRoot, "jdk-26.0.1", 'JAVA_VERSION="26.0.1"\n', exeName);
+      const sysRes = resolveJavaBinary({
+        env: { JAVA_HOME: path.join(tempDir, "jdk-17"), PATH: "" },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [sysRoot],
+      });
+      expect(sysRes.javaBin).toBe(sys25Latest);
+      expect(sysRes.source).toBe("system");
+      expect(sysRes.version).toEqual({ major: 25, raw: "25.0.5" });
+
+      // 7. GA "25" ranks ahead of pre-release "25-ea".
+      const eaRoot = path.join(tempDir, "ea-jvms");
+      makeJdk(eaRoot, "a-jdk-25-ea", 'JAVA_VERSION="25-ea"\n', exeName);
+      const ga25 = makeJdk(eaRoot, "z-jdk-25", 'JAVA_VERSION="25"\n', exeName);
+      const eaRes = resolveJavaBinary({
+        env: { PATH: "" },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [eaRoot],
+      });
+      expect(eaRes.javaBin).toBe(ga25);
+
+      // 8. Windows case-insensitive env vars (java_home, Path) and quoted PATH entries.
+      const winRes = resolveJavaBinary({
+        env: {
+          java_home: path.join(tempDir, "jdk-17"),
+          Path: `"${path.dirname(jdk25Bin)}"`,
+        },
+        platform: "win32",
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      if (isWin) {
+        expect(winRes.javaBin).toBe(jdk25Bin);
+        expect(winRes.source).toBe("PATH");
+      }
+
+      // 9. macOS Contents/Home/bin/java layout.
+      const macRoot = path.join(tempDir, "mac-jvms");
+      const macHome = path.join(macRoot, "temurin-25.jdk", "Contents", "Home");
+      fs.mkdirSync(path.join(macHome, "bin"), { recursive: true });
+      fs.writeFileSync(path.join(macHome, "release"), 'JAVA_VERSION="25.0.3"\n');
+      const macBin = path.join(macHome, "bin", "java");
+      fs.writeFileSync(macBin, "#!/bin/sh\nexit 0\n");
+      if (!isWin) fs.chmodSync(macBin, 0o755);
+      const macRes = resolveJavaBinary({
+        env: { PATH: "" },
+        platform: "darwin",
+        home: emptyHome,
+        systemSearchDirs: [macRoot],
+      });
+      expect(macRes.javaBin).toBe(macBin);
+      expect(macRes.version).toEqual({ major: 25, raw: "25.0.3" });
+
+      // 10. Unverified-only candidate fails with a clear error naming the unverified path.
+      const mysteryBin = makeJdk(tempDir, "mystery", null, exeName);
+      const unverifiedRes = resolveJavaBinary({
+        env: { JAVA_HOME: path.join(tempDir, "mystery"), PATH: "" },
+        platform: process.platform,
+        home: emptyHome,
+        systemSearchDirs: [],
+      });
+      expect(unverifiedRes.javaBin).toBeNull();
+      expect(unverifiedRes.error).toContain("version could not be determined");
+      expect(unverifiedRes.error).toContain(mysteryBin);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }

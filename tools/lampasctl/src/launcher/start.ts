@@ -5,7 +5,7 @@ import { DEPLOY_TOKEN_ENV } from "../release-resolver";
 import { deployServer } from "../sync";
 import { DeploymentTransaction } from "../transaction";
 import { detectHost, formatSize, parseSize, readThpMode, type ThpMode } from "./host";
-import { findJavaBinary, isOracleGraalvm } from "./java";
+import { isOracleGraalvm, MIN_JAVA_MAJOR, resolveJavaBinary } from "./java";
 import { buildJvmFlags, MIN_HEAP, planHeap, type GcKind } from "./jvm-flags";
 
 export interface StartOptions {
@@ -23,6 +23,8 @@ export interface StartOptions {
   extraJavaArgs?: string[];
   /** Optional override for deployServer (used in testing). */
   deployServerFn?: typeof deployServer;
+  /** Optional override for resolveJavaBinary (used in testing). */
+  resolveJavaFn?: typeof resolveJavaBinary;
   /** Controls if process.exit is called on error (default: true). */
   exitOnError?: boolean;
 }
@@ -232,14 +234,41 @@ export async function startServer(options: StartOptions = {}): Promise<number> {
     heapSource = "computed";
   }
 
-  const javaBin = findJavaBinary(process.env, process.platform);
+  const resolveJava = options.resolveJavaFn ?? resolveJavaBinary;
+  const javaResolution = resolveJava({
+    env: process.env,
+    platform: process.platform,
+  });
+  if (!javaResolution.javaBin) {
+    console.error(
+      `[Starter Error] ${javaResolution.error ?? `Java ${MIN_JAVA_MAJOR} or newer is required.`}`,
+    );
+    if (options.exitOnError !== false) process.exit(1);
+    return 1;
+  }
+
+  for (const skipped of javaResolution.skipped) {
+    console.log(
+      `[Starter Warning] Skipping ${skipped.source} (Java ${skipped.version.raw}; requires Java ${MIN_JAVA_MAJOR}+): ${skipped.path}`,
+    );
+  }
+
+  const javaBin = javaResolution.javaBin;
   const oracleGraal = isOracleGraalvm(javaBin);
   const compactHeaders = process.env.LAMPAS_COMPACT_HEADERS !== "0";
   const cpuOverride = Boolean(process.env.LAMPAS_CPUS);
   const thp = process.platform === "linux" ? readThpMode() : ([null, null] as ThpMode);
 
   const jarName = path.basename(serverJar);
-  console.log(`[Starter] Using Java: ${javaBin}${oracleGraal ? " (Oracle GraalVM)" : ""}`);
+  const javaTags: string[] = [];
+  if (javaResolution.version) {
+    javaTags.push(`Java ${javaResolution.version.raw}`);
+  }
+  if (oracleGraal) {
+    javaTags.push("Oracle GraalVM");
+  }
+  const javaSuffix = javaTags.length > 0 ? ` (${javaTags.join(", ")})` : "";
+  console.log(`[Starter] Using Java: ${javaBin}${javaSuffix}`);
   console.log(
     `[Starter] Starting Minecraft Fabric Server (${jarName}) with ${heap} heap (${heapSource}), GC ${gc}...`,
   );
