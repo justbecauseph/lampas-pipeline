@@ -1,0 +1,2184 @@
+{
+  "sourceRecord": "docs/records/checks/2026-12-14-overworld-profile-receptionist-checkpoint-validation.md",
+  "auditDate": "2026-12-14",
+  "dimension": "minecraft:overworld",
+  "worldId": "37927c00-a06b-4be2-93d7-1f42b8d8b164",
+  "contentRevision": "lampas-overworld-2026-12-02-towns-v3",
+  "missingCheckpoints": [
+    {
+      "index": 475,
+      "townId": "lampas:town_northeast_plateau_settlement_2",
+      "town": "Northern Savanna Heights Village 10",
+      "tier": "Summit",
+      "proposed": {
+        "x": 339,
+        "y": 75,
+        "z": -15366
+      },
+      "separationBlocks": 20,
+      "floorBlock": "minecraft:grass_block",
+      "replacedBlock": "minecraft:air"
+    },
+    {
+      "index": 960,
+      "townId": "lampas:town_southern_snowfields_expanse_village_5",
+      "town": "Southern Snowfields Expanse Village 5",
+      "tier": "Pinnacle",
+      "proposed": {
+        "x": 821,
+        "y": 70,
+        "z": 20048
+      },
+      "separationBlocks": 38,
+      "floorBlock": "minecraft:snow_block",
+      "replacedBlock": "minecraft:air"
+    },
+    {
+      "index": 941,
+      "townId": "lampas:town_southeastern_snowfields_expanse_village_11",
+      "town": "Southeastern Snowfields Expanse Village 11",
+      "tier": "Pinnacle",
+      "proposed": {
+        "x": 11810,
+        "y": 215,
+        "z": 16180
+      },
+      "separationBlocks": 20,
+      "floorBlock": "minecraft:tuff",
+      "replacedBlock": "minecraft:air"
+    },
+    {
+      "index": 873,
+      "townId": "lampas:town_northeastern_woods_expanse_village_8",
+      "town": "Northeastern Woods Expanse Village 8",
+      "tier": "Pinnacle",
+      "proposed": {
+        "x": 13822,
+        "y": 84,
+        "z": -14476
+      },
+      "separationBlocks": 20,
+      "floorBlock": "minecraft:grass_block",
+      "replacedBlock": "minecraft:air"
+    }
+  ],
+  "receptionistRelocations": [
+    {
+      "index": 971,
+      "townId": "lampas:town_western_savanna_expanse_fort",
+      "town": "Western Savanna Expanse Fort",
+      "current": {
+        "x": -18339.5,
+        "y": 118.0,
+        "z": 6253.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -18337.5,
+        "y": 123.0,
+        "z": 6244.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 27,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 978,
+      "townId": "lampas:town_western_savanna_expanse_village",
+      "town": "Western Savanna Expanse Village",
+      "current": {
+        "x": -17477.5,
+        "y": 95.0,
+        "z": -5098.5
+      },
+      "currentFloor": "minecraft:acacia_planks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": -17483.5,
+        "y": 83.0,
+        "z": -5102.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 901,
+      "townId": "lampas:town_northwestern_peaks_expanse_fort_2",
+      "town": "Northwestern Peaks Expanse Fort 2",
+      "current": {
+        "x": -16092.5,
+        "y": 154.0,
+        "z": -8515.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -16083.5,
+        "y": 159.0,
+        "z": -8513.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 827,
+      "townId": "lampas:town_western_snowfields_heights_village_28",
+      "town": "Western Snowfields Heights Village 28",
+      "current": {
+        "x": -15986.5,
+        "y": 176.0,
+        "z": 3411.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 9,
+      "proposed": {
+        "x": -15996.5,
+        "y": 164.9375,
+        "z": 3417.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 821,
+      "townId": "lampas:town_western_snowfields_heights_village_22",
+      "town": "Western Snowfields Heights Village 22",
+      "current": {
+        "x": -14415.5,
+        "y": 77.5,
+        "z": -5361.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 15,
+      "proposed": {
+        "x": -14411.5,
+        "y": 63.0,
+        "z": -5368.5
+      },
+      "proposedFloor": "minecraft:coarse_dirt",
+      "checkpointSeparationBlocks": 16,
+      "yaw": 45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 968,
+      "townId": "lampas:town_southwestern_jungle_expanse_village_2",
+      "town": "Southwestern Jungle Expanse Village 2",
+      "current": {
+        "x": -14517.5,
+        "y": 77.5,
+        "z": 13209.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 15,
+      "proposed": {
+        "x": -14514.5,
+        "y": 63.0,
+        "z": 13206.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 23,
+      "yaw": 45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 813,
+      "townId": "lampas:town_western_snowfields_heights_village_14",
+      "town": "Western Snowfields Heights Village 14",
+      "current": {
+        "x": -13474.5,
+        "y": 84.0,
+        "z": -3373.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": -13481.5,
+        "y": 71.9375,
+        "z": -3377.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 24,
+      "yaw": -114.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 690,
+      "townId": "lampas:town_southwestern_savanna_heights_fort_11",
+      "town": "Southwestern Savanna Heights Fort 11",
+      "current": {
+        "x": -13762.5,
+        "y": 98.0,
+        "z": 7764.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -6,
+      "proposed": {
+        "x": -13771.5,
+        "y": 103.0,
+        "z": 7762.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 763,
+      "townId": "lampas:town_southwestern_savanna_heights_village_40",
+      "town": "Southwestern Savanna Heights Village 40",
+      "current": {
+        "x": -13587.5,
+        "y": 75.0,
+        "z": 10375.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 6,
+      "proposed": {
+        "x": -13579.5,
+        "y": 69.0,
+        "z": 10373.5
+      },
+      "proposedFloor": "minecraft:sand",
+      "checkpointSeparationBlocks": 16,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 721,
+      "townId": "lampas:town_southwestern_savanna_heights_refuge_22",
+      "town": "Southwestern Savanna Heights Refuge 22",
+      "current": {
+        "x": -13786.5,
+        "y": 88.0625,
+        "z": 10969.5
+      },
+      "currentFloor": "minecraft:brown_carpet",
+      "dyVsMedian": 19,
+      "proposed": {
+        "x": -13790.5,
+        "y": 68.0,
+        "z": 10969.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 22,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 527,
+      "townId": "lampas:town_northwestern_peaks_heights_fort_4",
+      "town": "Northwestern Peaks Heights Fort 4",
+      "current": {
+        "x": -13132.5,
+        "y": 70.0,
+        "z": -9555.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": -13134.5,
+        "y": 74.0,
+        "z": -9552.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 24,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 580,
+      "townId": "lampas:town_northwestern_peaks_heights_village_9",
+      "town": "Northwestern Peaks Heights Village 9",
+      "current": {
+        "x": -12452.5,
+        "y": 78.0,
+        "z": -8532.5
+      },
+      "currentFloor": "minecraft:oak_planks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": -12454.5,
+        "y": 66.0,
+        "z": -8532.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 18,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 578,
+      "townId": "lampas:town_northwestern_peaks_heights_village_7",
+      "town": "Northwestern Peaks Heights Village 7",
+      "current": {
+        "x": -12698.5,
+        "y": 87.0,
+        "z": -7460.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": -6,
+      "proposed": {
+        "x": -12695.5,
+        "y": 96.0,
+        "z": -7456.5
+      },
+      "proposedFloor": "minecraft:sandstone",
+      "checkpointSeparationBlocks": 21,
+      "yaw": -180.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 743,
+      "townId": "lampas:town_southwestern_savanna_heights_village_22",
+      "town": "Southwestern Savanna Heights Village 22",
+      "current": {
+        "x": -12653.5,
+        "y": 84.0,
+        "z": 11702.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 16,
+      "proposed": {
+        "x": -12649.5,
+        "y": 68.0,
+        "z": 11702.5
+      },
+      "proposedFloor": "minecraft:smooth_sandstone",
+      "checkpointSeparationBlocks": 21,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 554,
+      "townId": "lampas:town_northwestern_peaks_heights_village_10",
+      "town": "Northwestern Peaks Heights Village 10",
+      "current": {
+        "x": -11842.5,
+        "y": 186.5,
+        "z": -9869.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 9,
+      "proposed": {
+        "x": -11843.5,
+        "y": 178.0,
+        "z": -9866.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 699,
+      "townId": "lampas:town_southwestern_savanna_heights_fort_5",
+      "town": "Southwestern Savanna Heights Fort 5",
+      "current": {
+        "x": -12284.5,
+        "y": 89.0,
+        "z": 9116.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -12275.5,
+        "y": 94.0,
+        "z": 9118.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 21,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 708,
+      "townId": "lampas:town_southwestern_savanna_heights_refuge_10",
+      "town": "Southwestern Savanna Heights Refuge 10",
+      "current": {
+        "x": -11769.5,
+        "y": 67.0,
+        "z": 10311.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 4,
+      "proposed": {
+        "x": -11783.5,
+        "y": 64.0,
+        "z": 10291.5
+      },
+      "proposedFloor": "minecraft:gravel",
+      "checkpointSeparationBlocks": 23,
+      "yaw": -76.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 739,
+      "townId": "lampas:town_southwestern_savanna_heights_village_18",
+      "town": "Southwestern Savanna Heights Village 18",
+      "current": {
+        "x": -11149.5,
+        "y": 69.0,
+        "z": 11912.5
+      },
+      "currentFloor": "minecraft:cut_sandstone",
+      "dyVsMedian": 6,
+      "proposed": {
+        "x": -11151.5,
+        "y": 63.0,
+        "z": 11915.5
+      },
+      "proposedFloor": "minecraft:smooth_sandstone",
+      "checkpointSeparationBlocks": 19,
+      "yaw": -66.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 529,
+      "townId": "lampas:town_northwestern_peaks_heights_fort_6_2",
+      "town": "Northwestern Peaks Heights Fort 6",
+      "current": {
+        "x": -10626.5,
+        "y": 73.0,
+        "z": -8683.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -10635.5,
+        "y": 78.0,
+        "z": -8685.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 695,
+      "townId": "lampas:town_southwestern_savanna_heights_fort_16",
+      "town": "Southwestern Savanna Heights Fort 16",
+      "current": {
+        "x": -10643.5,
+        "y": 87.0,
+        "z": 14413.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -10641.5,
+        "y": 92.0,
+        "z": 14404.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 221,
+      "townId": "lampas:town_northwestern_woods_reach_refuge",
+      "town": "Northwestern Woods Reach Refuge",
+      "current": {
+        "x": -9638.5,
+        "y": 68.5,
+        "z": -4692.5
+      },
+      "currentFloor": "minecraft:waxed_exposed_cut_copper_slab",
+      "dyVsMedian": 4,
+      "proposed": {
+        "x": -9634.5,
+        "y": 65.0,
+        "z": -4689.5
+      },
+      "proposedFloor": "minecraft:sand",
+      "checkpointSeparationBlocks": 19,
+      "yaw": 45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 694,
+      "townId": "lampas:town_southwestern_savanna_heights_fort_15",
+      "town": "Southwestern Savanna Heights Fort 15",
+      "current": {
+        "x": -9315.5,
+        "y": 66.0,
+        "z": 15101.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -9323.5,
+        "y": 71.0,
+        "z": 15108.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 548,
+      "townId": "lampas:town_northwestern_peaks_heights_refuge_4",
+      "town": "Northwestern Peaks Heights Refuge 4",
+      "current": {
+        "x": -8245.5,
+        "y": 78.0,
+        "z": -11579.5
+      },
+      "currentFloor": "minecraft:stone_brick_slab",
+      "dyVsMedian": 14,
+      "proposed": {
+        "x": -8247.5,
+        "y": 64.0,
+        "z": -11581.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 18,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 757,
+      "townId": "lampas:town_southwestern_savanna_heights_village_35",
+      "town": "Southwestern Savanna Heights Village 35",
+      "current": {
+        "x": -8282.5,
+        "y": 99.5,
+        "z": 14713.5
+      },
+      "currentFloor": "minecraft:deepslate_tile_slab",
+      "dyVsMedian": 20,
+      "proposed": {
+        "x": -8287.5,
+        "y": 80.0,
+        "z": 14716.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 27,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 577,
+      "townId": "lampas:town_northwestern_peaks_heights_village_6",
+      "town": "Northwestern Peaks Heights Village 6",
+      "current": {
+        "x": -7825.5,
+        "y": 129.0,
+        "z": -12354.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 8,
+      "proposed": {
+        "x": -7825.5,
+        "y": 120.0,
+        "z": -12361.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 25,
+      "yaw": -24.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 698,
+      "townId": "lampas:town_southwestern_savanna_heights_fort_4",
+      "town": "Southwestern Savanna Heights Fort 4",
+      "current": {
+        "x": -7970.5,
+        "y": 142.0,
+        "z": 11956.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": -7968.5,
+        "y": 146.0,
+        "z": 11953.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 21,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 774,
+      "townId": "lampas:town_southwestern_savanna_heights_village_6",
+      "town": "Southwestern Savanna Heights Village 6",
+      "current": {
+        "x": -7817.5,
+        "y": 174.5,
+        "z": 12355.5
+      },
+      "currentFloor": "minecraft:smooth_stone_slab",
+      "dyVsMedian": 15,
+      "proposed": {
+        "x": -7827.5,
+        "y": 159.0,
+        "z": 12355.5
+      },
+      "proposedFloor": "minecraft:andesite",
+      "checkpointSeparationBlocks": 22,
+      "yaw": -8.1,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 94,
+      "townId": "lampas:town_western_snowfields_marches_fort_3",
+      "town": "Western Snowfields Marches Fort 3",
+      "current": {
+        "x": -7171.5,
+        "y": 69.0,
+        "z": -498.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -7169.5,
+        "y": 74.0,
+        "z": -507.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 28,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 714,
+      "townId": "lampas:town_southwestern_savanna_heights_refuge_16",
+      "town": "Southwestern Savanna Heights Refuge 16",
+      "current": {
+        "x": -6307.5,
+        "y": 77.0,
+        "z": 15066.5
+      },
+      "currentFloor": "minecraft:stone_brick_slab",
+      "dyVsMedian": 14,
+      "proposed": {
+        "x": -6300.5,
+        "y": 63.0,
+        "z": 15073.5
+      },
+      "proposedFloor": "minecraft:gravel",
+      "checkpointSeparationBlocks": 16,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 557,
+      "townId": "lampas:town_northwestern_peaks_heights_village_13",
+      "town": "Northwestern Peaks Heights Village 13",
+      "current": {
+        "x": -5613.5,
+        "y": 79.0,
+        "z": -12284.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 11,
+      "proposed": {
+        "x": -5622.5,
+        "y": 66.9375,
+        "z": -12281.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 23,
+      "yaw": 156.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 100,
+      "townId": "lampas:town_southwest_snowlands_settlement_11",
+      "town": "Western Snowfields Marches Village 11",
+      "current": {
+        "x": -5255.5,
+        "y": 77.125,
+        "z": 5021.5
+      },
+      "currentFloor": "minecraft:snow",
+      "dyVsMedian": 13,
+      "proposed": {
+        "x": -5258.5,
+        "y": 65.0,
+        "z": 5024.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 27,
+      "yaw": 135.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 476,
+      "townId": "lampas:town_northwest_peaks_settlement_3",
+      "town": "Northern Savanna Heights Village 11",
+      "current": {
+        "x": -3794.5,
+        "y": 77.0,
+        "z": -14906.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": -3797.5,
+        "y": 66.9375,
+        "z": -14906.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 19,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 103,
+      "townId": "lampas:town_southwest_snowlands_settlement_4",
+      "town": "Western Snowfields Marches Village 2",
+      "current": {
+        "x": -3705.5,
+        "y": 119.5,
+        "z": 2301.5
+      },
+      "currentFloor": "minecraft:deepslate_tile_slab",
+      "dyVsMedian": 56,
+      "proposed": {
+        "x": -3689.5,
+        "y": 69.9375,
+        "z": 2321.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 619,
+      "townId": "lampas:town_southern_woods_heights_fort",
+      "town": "Southern Peaks Heights Fort",
+      "current": {
+        "x": -3628.5,
+        "y": 68.0,
+        "z": 11900.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -3619.5,
+        "y": 73.0,
+        "z": 11902.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 32,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 651,
+      "townId": "lampas:town_southern_woods_heights_village",
+      "town": "Southern Peaks Heights Village",
+      "current": {
+        "x": -2292.5,
+        "y": 153.0,
+        "z": 12415.5
+      },
+      "currentFloor": "minecraft:deepslate_brick_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": -2288.5,
+        "y": 143.0,
+        "z": 12415.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 622,
+      "townId": "lampas:town_southern_peaks_heights_fort_12",
+      "town": "Southern Peaks Heights Fort 12",
+      "current": {
+        "x": -2076.5,
+        "y": 154.0,
+        "z": 16476.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": -2067.5,
+        "y": 159.0,
+        "z": 16478.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 951,
+      "townId": "lampas:town_southern_snowfields_expanse_fort",
+      "town": "Southern Snowfields Expanse Fort",
+      "current": {
+        "x": -2059.5,
+        "y": 66.0,
+        "z": 18611.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": -2062.5,
+        "y": 70.0,
+        "z": 18609.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 18,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 457,
+      "townId": "lampas:town_northern_savanna_heights_fort_9",
+      "town": "Northern Savanna Heights Fort 9",
+      "current": {
+        "x": -1819.5,
+        "y": 126.0,
+        "z": -14444.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": -1821.5,
+        "y": 131.0,
+        "z": -14435.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 478,
+      "townId": "lampas:town_northern_savanna_heights_village_13",
+      "town": "Northern Savanna Heights Village 13",
+      "current": {
+        "x": -1133.5,
+        "y": 84.0,
+        "z": -15644.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 11,
+      "proposed": {
+        "x": -1134.5,
+        "y": 71.9375,
+        "z": -15636.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 156.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 671,
+      "townId": "lampas:town_southern_peaks_heights_village_28",
+      "town": "Southern Peaks Heights Village 28",
+      "current": {
+        "x": -1154.5,
+        "y": 144.0,
+        "z": 17906.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": -1161.5,
+        "y": 131.9375,
+        "z": 17902.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 26,
+      "yaw": -114.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 13,
+      "townId": "lampas:town_western_approaches_settlement_5",
+      "town": "Northwestern Savanna Heartland Village",
+      "current": {
+        "x": -702.5,
+        "y": 84.0,
+        "z": -1299.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 16,
+      "proposed": {
+        "x": -698.5,
+        "y": 68.0,
+        "z": -1299.5
+      },
+      "proposedFloor": "minecraft:smooth_sandstone",
+      "checkpointSeparationBlocks": 17,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 637,
+      "townId": "lampas:town_southern_peaks_heights_fort_7",
+      "town": "Southern Peaks Heights Fort 7",
+      "current": {
+        "x": -768.5,
+        "y": 85.0625,
+        "z": 15551.5
+      },
+      "currentFloor": "minecraft:red_carpet",
+      "dyVsMedian": 6,
+      "proposed": {
+        "x": -767.5,
+        "y": 79.9375,
+        "z": 15545.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 24,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 475,
+      "townId": "lampas:town_northeast_plateau_settlement_2",
+      "town": "Northern Savanna Heights Village 10",
+      "current": {
+        "x": 339.5,
+        "y": 108.0,
+        "z": -15345.5
+      },
+      "currentFloor": "minecraft:stripped_oak_wood",
+      "dyVsMedian": 28,
+      "proposed": {
+        "x": 335.5,
+        "y": 79.0,
+        "z": -15345.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -180.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 630,
+      "townId": "lampas:town_southern_woods_heights_fort_2",
+      "town": "Southern Peaks Heights Fort 2",
+      "current": {
+        "x": 836.5,
+        "y": 85.0,
+        "z": 12723.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 833.5,
+        "y": 89.0,
+        "z": 12721.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 24,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 960,
+      "townId": "lampas:town_southern_snowfields_expanse_village_5",
+      "town": "Southern Snowfields Expanse Village 5",
+      "current": {
+        "x": 847.5,
+        "y": 76.0625,
+        "z": 20010.5
+      },
+      "currentFloor": "minecraft:brown_carpet",
+      "dyVsMedian": 5,
+      "proposed": {
+        "x": 840.5,
+        "y": 71.9375,
+        "z": 20014.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 481,
+      "townId": "lampas:town_northern_savanna_heights_village_16",
+      "town": "Northern Savanna Heights Village 16",
+      "current": {
+        "x": 1656.5,
+        "y": 76.0,
+        "z": -16700.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": 1659.5,
+        "y": 64.0,
+        "z": -16703.5
+      },
+      "proposedFloor": "minecraft:coarse_dirt",
+      "checkpointSeparationBlocks": 21,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 191,
+      "townId": "lampas:town_northeast_coast_settlement_2",
+      "town": "Northern Snowfields Reach Fort 4",
+      "current": {
+        "x": 1860.5,
+        "y": 78.0,
+        "z": -10876.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": 1858.5,
+        "y": 83.0,
+        "z": -10867.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 682,
+      "townId": "lampas:town_southern_peaks_heights_village_6",
+      "town": "Southern Peaks Heights Village 6",
+      "current": {
+        "x": 1814.5,
+        "y": 80.0,
+        "z": 14064.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 16,
+      "proposed": {
+        "x": 1811.5,
+        "y": 64.0,
+        "z": 14060.5
+      },
+      "proposedFloor": "minecraft:sand",
+      "checkpointSeparationBlocks": 19,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 627,
+      "townId": "lampas:town_southern_peaks_heights_fort_17",
+      "town": "Southern Peaks Heights Fort 17",
+      "current": {
+        "x": 1700.5,
+        "y": 66.0,
+        "z": 17747.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 1698.5,
+        "y": 71.0,
+        "z": 17756.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 638,
+      "townId": "lampas:town_southern_peaks_heights_fort_8",
+      "town": "Southern Peaks Heights Fort 8",
+      "current": {
+        "x": 2907.5,
+        "y": 83.0,
+        "z": 15675.5
+      },
+      "currentFloor": "minecraft:oak_planks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": 2915.5,
+        "y": 70.9375,
+        "z": 15682.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 29,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 664,
+      "townId": "lampas:town_southern_peaks_heights_village_21",
+      "town": "Southern Peaks Heights Village 21",
+      "current": {
+        "x": 2718.5,
+        "y": 79.0,
+        "z": 16562.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 16,
+      "proposed": {
+        "x": 2716.5,
+        "y": 63.0,
+        "z": 16558.5
+      },
+      "proposedFloor": "minecraft:sand",
+      "checkpointSeparationBlocks": 21,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 450,
+      "townId": "lampas:town_northern_savanna_heights_fort_10",
+      "town": "Northern Savanna Heights Fort 10",
+      "current": {
+        "x": 3268.5,
+        "y": 106.0,
+        "z": -16668.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 3266.5,
+        "y": 111.0,
+        "z": -16659.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 494,
+      "townId": "lampas:town_northern_savanna_heights_village_28",
+      "town": "Northern Savanna Heights Village 28",
+      "current": {
+        "x": 3333.5,
+        "y": 80.5,
+        "z": -14264.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 15,
+      "proposed": {
+        "x": 3333.5,
+        "y": 66.0,
+        "z": -14267.5
+      },
+      "proposedFloor": "minecraft:rooted_dirt",
+      "checkpointSeparationBlocks": 18,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 893,
+      "townId": "lampas:town_northern_woods_expanse_village_4",
+      "town": "Northern Woods Expanse Village 4",
+      "current": {
+        "x": 4075.5,
+        "y": 86.0,
+        "z": -18714.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 4072.5,
+        "y": 74.9375,
+        "z": -18714.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 17,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 455,
+      "townId": "lampas:town_northern_savanna_heights_fort_7",
+      "town": "Northern Savanna Heights Fort 7",
+      "current": {
+        "x": 3933.5,
+        "y": 94.0,
+        "z": -13099.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": 3924.5,
+        "y": 99.0,
+        "z": -13101.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 21,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 74,
+      "townId": "lampas:town_eastern_ridge_settlement_3",
+      "town": "Northern Woods Marches Village 6",
+      "current": {
+        "x": 3894.5,
+        "y": 75.0,
+        "z": -4491.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 3894.5,
+        "y": 64.9375,
+        "z": -4495.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 674,
+      "townId": "lampas:town_southern_peaks_heights_village_30",
+      "town": "Southern Peaks Heights Village 30",
+      "current": {
+        "x": 4491.5,
+        "y": 78.0,
+        "z": 17943.5
+      },
+      "currentFloor": "minecraft:dark_prismarine_slab",
+      "dyVsMedian": 5,
+      "proposed": {
+        "x": 4492.5,
+        "y": 72.0,
+        "z": 17940.5
+      },
+      "proposedFloor": "minecraft:cobblestone",
+      "checkpointSeparationBlocks": 17,
+      "yaw": -56.3,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 168,
+      "townId": "lampas:town_northeastern_snowfields_reach_village_13",
+      "town": "Northeastern Snowfields Reach Village 13",
+      "current": {
+        "x": 4780.5,
+        "y": 218.5,
+        "z": -10726.5
+      },
+      "currentFloor": "minecraft:deepslate_tile_slab",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": 4781.5,
+        "y": 208.0,
+        "z": -10733.5
+      },
+      "proposedFloor": "minecraft:snow_block",
+      "checkpointSeparationBlocks": 34,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 79,
+      "townId": "lampas:town_southeast_highlands_settlement_10",
+      "town": "Southern Snowfields Marches Fort 2",
+      "current": {
+        "x": 4700.5,
+        "y": 135.0,
+        "z": 5580.5
+      },
+      "currentFloor": "minecraft:cracked_stone_bricks",
+      "dyVsMedian": 6,
+      "proposed": {
+        "x": 4709.5,
+        "y": 129.0,
+        "z": 5588.5
+      },
+      "proposedFloor": "minecraft:podzol",
+      "checkpointSeparationBlocks": 26,
+      "yaw": -86.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 434,
+      "townId": "lampas:town_northeastern_woods_heights_village_12",
+      "town": "Northeastern Woods Heights Village 12",
+      "current": {
+        "x": 5717.5,
+        "y": 80.0,
+        "z": -12588.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 11,
+      "proposed": {
+        "x": 5719.5,
+        "y": 68.9375,
+        "z": -12591.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 170,
+      "townId": "lampas:town_northeastern_snowfields_reach_village_15",
+      "town": "Northeastern Snowfields Reach Village 15",
+      "current": {
+        "x": 5682.5,
+        "y": 95.5,
+        "z": -4403.5
+      },
+      "currentFloor": "minecraft:deepslate_tile_slab",
+      "dyVsMedian": 19,
+      "proposed": {
+        "x": 5682.5,
+        "y": 77.0,
+        "z": -4413.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 23,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 24,
+      "townId": "lampas:town_southeast_highlands_settlement_6",
+      "town": "Eastern Peaks Marches Fort 2",
+      "current": {
+        "x": 6140.5,
+        "y": 66.0,
+        "z": 2589.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 6143.5,
+        "y": 70.0,
+        "z": 2591.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 17,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 27,
+      "townId": "lampas:town_eastern_peaks_marches_fort_5",
+      "town": "Eastern Peaks Marches Fort 5",
+      "current": {
+        "x": 7149.5,
+        "y": 146.0625,
+        "z": -1416.5
+      },
+      "currentFloor": "minecraft:light_gray_carpet",
+      "dyVsMedian": 27,
+      "proposed": {
+        "x": 7141.5,
+        "y": 115.0,
+        "z": -1410.5
+      },
+      "proposedFloor": "minecraft:cobblestone",
+      "checkpointSeparationBlocks": 24,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 257,
+      "townId": "lampas:town_southeastern_savanna_reach_village_17",
+      "town": "Southeastern Savanna Reach Village 17",
+      "current": {
+        "x": 7104.5,
+        "y": 77.5,
+        "z": 3162.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 15,
+      "proposed": {
+        "x": 7100.5,
+        "y": 63.0,
+        "z": 3166.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -135.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 234,
+      "townId": "lampas:town_southeastern_savanna_reach_fort_5",
+      "town": "Southeastern Savanna Reach Fort 5",
+      "current": {
+        "x": 6797.5,
+        "y": 66.0,
+        "z": 3732.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 6799.5,
+        "y": 70.0,
+        "z": 3729.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 414,
+      "townId": "lampas:town_northeastern_woods_heights_fort_5",
+      "town": "Northeastern Woods Heights Fort 5",
+      "current": {
+        "x": 8124.5,
+        "y": 86.0,
+        "z": -10594.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -7,
+      "proposed": {
+        "x": 8126.5,
+        "y": 91.0,
+        "z": -10603.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 27,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 162,
+      "townId": "lampas:town_northeastern_snowfields_reach_refuge_3",
+      "town": "Northeastern Snowfields Reach Refuge 3",
+      "current": {
+        "x": 8008.5,
+        "y": 298.0,
+        "z": -6172.5
+      },
+      "currentFloor": "minecraft:dark_prismarine",
+      "dyVsMedian": 19,
+      "proposed": {
+        "x": 8015.5,
+        "y": 285.0,
+        "z": -6173.5
+      },
+      "proposedFloor": "minecraft:dark_prismarine",
+      "checkpointSeparationBlocks": 18,
+      "yaw": -135.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 113,
+      "townId": "lampas:town_eastern_peaks_reach_fort",
+      "town": "Eastern Peaks Reach Fort",
+      "current": {
+        "x": 8148.5,
+        "y": 72.0,
+        "z": 1507.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": 8146.5,
+        "y": 77.0,
+        "z": 1516.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 27,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 235,
+      "townId": "lampas:town_southeastern_savanna_reach_fort_6",
+      "town": "Southeastern Savanna Reach Fort 6",
+      "current": {
+        "x": 8082.5,
+        "y": 116.0,
+        "z": 5469.5
+      },
+      "currentFloor": "minecraft:rooted_dirt",
+      "dyVsMedian": -11,
+      "proposed": {
+        "x": 8074.5,
+        "y": 123.0,
+        "z": 5469.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 16,
+      "yaw": 0.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 232,
+      "townId": "lampas:town_southeastern_savanna_reach_fort_3",
+      "town": "Southeastern Savanna Reach Fort 3",
+      "current": {
+        "x": 7748.5,
+        "y": 65.0,
+        "z": 9779.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -6,
+      "proposed": {
+        "x": 7746.5,
+        "y": 70.0,
+        "z": 9788.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 31,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 152,
+      "townId": "lampas:town_northeastern_snowfields_reach_fort_8",
+      "town": "Northeastern Snowfields Reach Fort 8",
+      "current": {
+        "x": 8908.5,
+        "y": 78.0,
+        "z": -5746.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 8910.5,
+        "y": 83.0,
+        "z": -5755.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 26,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 117,
+      "townId": "lampas:town_eastern_peaks_reach_fort_5",
+      "town": "Eastern Peaks Reach Fort 5",
+      "current": {
+        "x": 8918.5,
+        "y": 81.0,
+        "z": -3399.5
+      },
+      "currentFloor": "minecraft:dark_oak_planks",
+      "dyVsMedian": 17,
+      "proposed": {
+        "x": 8908.5,
+        "y": 62.9375,
+        "z": -3398.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 26,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 139,
+      "townId": "lampas:town_eastern_peaks_reach_village_5",
+      "town": "Eastern Peaks Reach Village 5",
+      "current": {
+        "x": 8906.5,
+        "y": 71.0,
+        "z": 3299.5
+      },
+      "currentFloor": "minecraft:jungle_planks",
+      "dyVsMedian": 4,
+      "proposed": {
+        "x": 8916.5,
+        "y": 67.0,
+        "z": 3299.5
+      },
+      "proposedFloor": "minecraft:mud",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -36.9,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 231,
+      "townId": "lampas:town_southeastern_savanna_reach_fort_2",
+      "town": "Southeastern Savanna Reach Fort 2",
+      "current": {
+        "x": 9635.5,
+        "y": 111.0,
+        "z": 6188.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -6,
+      "proposed": {
+        "x": 9628.5,
+        "y": 116.0,
+        "z": 6180.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 23,
+      "yaw": 63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 165,
+      "townId": "lampas:town_northeastern_snowfields_reach_village_10",
+      "town": "Northeastern Snowfields Reach Village 10",
+      "current": {
+        "x": 10038.5,
+        "y": 188.9375,
+        "z": -4460.5
+      },
+      "currentFloor": "minecraft:dirt_path",
+      "dyVsMedian": -11,
+      "proposed": {
+        "x": 10034.5,
+        "y": 199.9375,
+        "z": -4455.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 29,
+      "yaw": 26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 949,
+      "townId": "lampas:town_southeastern_snowfields_expanse_village_9",
+      "town": "Southeastern Snowfields Expanse Village 9",
+      "current": {
+        "x": 10102.5,
+        "y": 90.5,
+        "z": 17196.5
+      },
+      "currentFloor": "minecraft:deepslate_tile_slab",
+      "dyVsMedian": 20,
+      "proposed": {
+        "x": 10110.5,
+        "y": 71.0,
+        "z": 17196.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 16,
+      "yaw": -180.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 859,
+      "townId": "lampas:town_northeastern_woods_expanse_fort_2",
+      "town": "Northeastern Woods Expanse Fort 2",
+      "current": {
+        "x": 10596.5,
+        "y": 159.0,
+        "z": -16828.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": 10594.5,
+        "y": 164.0,
+        "z": -16819.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 19,
+      "yaw": 153.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 142,
+      "townId": "lampas:town_eastern_peaks_reach_village_9",
+      "town": "Eastern Peaks Reach Village 9",
+      "current": {
+        "x": 10264.5,
+        "y": 80.0,
+        "z": 4349.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": 10264.5,
+        "y": 68.0,
+        "z": 4353.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 135.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 595,
+      "townId": "lampas:town_southeastern_savanna_heights_refuge_3",
+      "town": "Southeastern Peaks Heights Refuge 3",
+      "current": {
+        "x": 10902.5,
+        "y": 67.0,
+        "z": 12695.5
+      },
+      "currentFloor": "minecraft:smooth_sandstone",
+      "dyVsMedian": 4,
+      "proposed": {
+        "x": 10898.5,
+        "y": 63.0,
+        "z": 12696.5
+      },
+      "proposedFloor": "minecraft:sand",
+      "checkpointSeparationBlocks": 22,
+      "yaw": -76.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 941,
+      "townId": "lampas:town_southeastern_snowfields_expanse_village_11",
+      "town": "Southeastern Snowfields Expanse Village 11",
+      "current": {
+        "x": 11790.5,
+        "y": 225.0,
+        "z": 16178.5
+      },
+      "currentFloor": "minecraft:stone_bricks",
+      "dyVsMedian": 12,
+      "proposed": {
+        "x": 11790.5,
+        "y": 212.9375,
+        "z": 16173.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 167.5,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 373,
+      "townId": "lampas:town_eastern_woods_heights_village",
+      "town": "Eastern Snowfields Heights Village",
+      "current": {
+        "x": 12631.5,
+        "y": 73.0,
+        "z": 106.5
+      },
+      "currentFloor": "minecraft:dark_oak_wood",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 12625.5,
+        "y": 63.0,
+        "z": 106.5
+      },
+      "proposedFloor": "minecraft:dark_oak_planks",
+      "checkpointSeparationBlocks": 31,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 866,
+      "townId": "lampas:town_northeastern_peaks_expanse_village",
+      "town": "Northeastern Woods Expanse Village",
+      "current": {
+        "x": 13813.5,
+        "y": 160.0,
+        "z": -12206.5
+      },
+      "currentFloor": "minecraft:acacia_planks",
+      "dyVsMedian": 14,
+      "proposed": {
+        "x": 13820.5,
+        "y": 147.9375,
+        "z": -12213.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 23,
+      "yaw": -63.4,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 405,
+      "townId": "lampas:town_eastern_woods_heights_village_6",
+      "town": "Eastern Snowfields Heights Village 6",
+      "current": {
+        "x": 13331.5,
+        "y": 99.0,
+        "z": -3571.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 13328.5,
+        "y": 88.9375,
+        "z": -3580.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 26,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 404,
+      "townId": "lampas:town_eastern_woods_heights_village_5",
+      "town": "Eastern Snowfields Heights Village 5",
+      "current": {
+        "x": 13405.5,
+        "y": 77.0,
+        "z": -2253.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 11,
+      "proposed": {
+        "x": 13398.5,
+        "y": 64.9375,
+        "z": -2257.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 25,
+      "yaw": -114.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 858,
+      "townId": "lampas:town_northeastern_woods_expanse_fort",
+      "town": "Northeastern Woods Expanse Fort",
+      "current": {
+        "x": 15020.5,
+        "y": 169.0,
+        "z": -11026.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -5,
+      "proposed": {
+        "x": 15022.5,
+        "y": 174.0,
+        "z": -11035.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 33,
+      "yaw": -26.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 413,
+      "townId": "lampas:town_northeastern_woods_heights_fort_4",
+      "town": "Northeastern Woods Heights Fort 4",
+      "current": {
+        "x": 14973.5,
+        "y": 141.0,
+        "z": -7179.5
+      },
+      "currentFloor": "minecraft:cobblestone",
+      "dyVsMedian": -4,
+      "proposed": {
+        "x": 14975.5,
+        "y": 145.0,
+        "z": -7182.5
+      },
+      "proposedFloor": "minecraft:stone_bricks",
+      "checkpointSeparationBlocks": 20,
+      "yaw": -116.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 388,
+      "townId": "lampas:town_eastern_snowfields_heights_village_23",
+      "town": "Eastern Snowfields Heights Village 23",
+      "current": {
+        "x": 15500.5,
+        "y": 119.5,
+        "z": 5629.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 14,
+      "proposed": {
+        "x": 15503.5,
+        "y": 106.0,
+        "z": 5624.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 23,
+      "yaw": -90.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 389,
+      "townId": "lampas:town_eastern_snowfields_heights_village_24",
+      "town": "Eastern Snowfields Heights Village 24",
+      "current": {
+        "x": 15666.5,
+        "y": 104.0,
+        "z": 5635.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 15673.5,
+        "y": 95.0,
+        "z": 5645.5
+      },
+      "proposedFloor": "minecraft:diorite",
+      "checkpointSeparationBlocks": 27,
+      "yaw": 130.6,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 869,
+      "townId": "lampas:town_northeastern_woods_expanse_village_4",
+      "town": "Northeastern Woods Expanse Village 4",
+      "current": {
+        "x": 17130.5,
+        "y": 74.0,
+        "z": -8210.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 11,
+      "proposed": {
+        "x": 17130.5,
+        "y": 62.9375,
+        "z": -8200.5
+      },
+      "proposedFloor": "minecraft:dirt_path",
+      "checkpointSeparationBlocks": 28,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 393,
+      "townId": "lampas:town_eastern_snowfields_heights_village_28",
+      "town": "Eastern Snowfields Heights Village 28",
+      "current": {
+        "x": 17101.5,
+        "y": 80.0,
+        "z": 3474.5
+      },
+      "currentFloor": "minecraft:spruce_planks",
+      "dyVsMedian": 5,
+      "proposed": {
+        "x": 17103.5,
+        "y": 75.0,
+        "z": 3471.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 20,
+      "yaw": 102.5,
+      "reason": "off_walkable_ground"
+    },
+    {
+      "index": 942,
+      "townId": "lampas:town_southeastern_snowfields_expanse_village_2",
+      "town": "Southeastern Snowfields Expanse Village 2",
+      "current": {
+        "x": 17017.5,
+        "y": 162.0,
+        "z": 8439.5
+      },
+      "currentFloor": "minecraft:spruce_slab",
+      "dyVsMedian": 10,
+      "proposed": {
+        "x": 17021.5,
+        "y": 152.0,
+        "z": 8436.5
+      },
+      "proposedFloor": "minecraft:grass_block",
+      "checkpointSeparationBlocks": 19,
+      "yaw": -45.0,
+      "reason": "off_walkable_ground"
+    }
+  ],
+  "invalidStandBlockReceptionists": [
+    {
+      "index": 658,
+      "townId": "lampas:town_southern_peaks_heights_village_16",
+      "town": "Southern Peaks Heights Village 16",
+      "current": {
+        "x": 2317.5,
+        "y": 66.0,
+        "z": 15735.5
+      },
+      "currentFloor": "minecraft:air",
+      "recordedFloor": "minecraft:gravel",
+      "proposedFloorBlock": {
+        "x": 2317,
+        "y": 65,
+        "z": 15735,
+        "block": "minecraft:cobblestone"
+      },
+      "yaw": -26.6,
+      "reason": "invalid_stand_block"
+    }
+  ],
+  "yawDrifts": [
+    {
+      "index": 2,
+      "townId": "lampas:region_7b982dc4_c0f2_4e95_8b7b_b28e7b123d2f",
+      "town": "Brushland Keep",
+      "current": {
+        "x": 76.54,
+        "y": 71.0,
+        "z": 272.56
+      },
+      "csvYaw": -27.8,
+      "liveYaw": 148.65,
+      "deltaDeg": 176.45
+    },
+    {
+      "index": 3,
+      "townId": "lampas:town_western_approaches_settlement_6",
+      "town": "Northwestern Savanna Heartland Fort",
+      "current": {
+        "x": -339.04,
+        "y": 64.0,
+        "z": -364.44
+      },
+      "csvYaw": -175.5,
+      "liveYaw": -170.17,
+      "deltaDeg": 5.33
+    },
+    {
+      "index": 4,
+      "townId": "lampas:town_national_capital_village_3",
+      "town": "Northwestern Savanna Heartland Village 3",
+      "current": {
+        "x": -2249.13,
+        "y": 67.9375,
+        "z": -423.43
+      },
+      "csvYaw": -3.3,
+      "liveYaw": -114.09,
+      "deltaDeg": 110.79
+    },
+    {
+      "index": 6,
+      "townId": "lampas:town_western_snowfields_marches_village_12",
+      "town": "Western Snowfields Marches Village 12",
+      "current": {
+        "x": -2775.43,
+        "y": 62.9375,
+        "z": -565.15
+      },
+      "csvYaw": -2.3,
+      "liveYaw": 13.38,
+      "deltaDeg": 15.68
+    },
+    {
+      "index": 8,
+      "townId": "lampas:town_northwestern_savanna_heartland_castle",
+      "town": "Northwestern Savanna Heartland Castle",
+      "current": {
+        "x": -2284.5,
+        "y": 92.0,
+        "z": 131.5
+      },
+      "csvYaw": -90.0,
+      "liveYaw": -143.79,
+      "deltaDeg": 53.79
+    },
+    {
+      "index": 12,
+      "townId": "lampas:town_northwestern_savanna_heartland_refuge_3",
+      "town": "Northwestern Savanna Heartland Refuge 3",
+      "current": {
+        "x": -538.5,
+        "y": 65.0,
+        "z": -1064.5
+      },
+      "csvYaw": 0.0,
+      "liveYaw": -143.78,
+      "deltaDeg": 143.78
+    },
+    {
+      "index": 23,
+      "townId": "lampas:town_eastern_peaks_marches_fort",
+      "town": "Eastern Peaks Marches Fort",
+      "current": {
+        "x": 3884.5,
+        "y": 69.0,
+        "z": 3245.5
+      },
+      "csvYaw": -26.6,
+      "liveYaw": 131.23,
+      "deltaDeg": 157.83
+    },
+    {
+      "index": 37,
+      "townId": "lampas:town_eastern_peaks_marches_village",
+      "town": "Eastern Peaks Marches Village",
+      "current": {
+        "x": 4152.5,
+        "y": 63.9375,
+        "z": 3320.5
+      },
+      "csvYaw": -90.0,
+      "liveYaw": -140.08,
+      "deltaDeg": 50.08
+    },
+    {
+      "index": 164,
+      "townId": "lampas:town_eastern_ridge_settlement_1",
+      "town": "Northeastern Snowfields Reach Village",
+      "current": {
+        "x": 4776.5,
+        "y": 179.9375,
+        "z": -5347.5
+      },
+      "csvYaw": 45.0,
+      "liveYaw": 120.62,
+      "deltaDeg": 75.62
+    },
+    {
+      "index": 342,
+      "townId": "lampas:town_western_snowfields_reach_village_7",
+      "town": "Western Snowfields Reach Village 7",
+      "current": {
+        "x": -11973.5,
+        "y": 86.9375,
+        "z": -483.5
+      },
+      "csvYaw": 45.0,
+      "liveYaw": -101.57,
+      "deltaDeg": 146.57
+    },
+    {
+      "index": 415,
+      "townId": "lampas:town_northeastern_woods_heights_fort_6",
+      "town": "Northeastern Woods Heights Fort 6",
+      "current": {
+        "x": 16403.5,
+        "y": 67.9375,
+        "z": -7575.5
+      },
+      "csvYaw": -90.0,
+      "liveYaw": 113.88,
+      "deltaDeg": 156.12
+    },
+    {
+      "index": 441,
+      "townId": "lampas:town_northeastern_woods_heights_village_2",
+      "town": "Northeastern Woods Heights Village 2",
+      "current": {
+        "x": 6922.5,
+        "y": 105.9375,
+        "z": -10445.5
+      },
+      "csvYaw": -137.0,
+      "liveYaw": -150.05,
+      "deltaDeg": 13.05
+    },
+    {
+      "index": 867,
+      "townId": "lampas:town_northeastern_woods_expanse_village_2",
+      "town": "Northeastern Woods Expanse Village 2",
+      "current": {
+        "x": 16524.5,
+        "y": 67.9375,
+        "z": -8359.5
+      },
+      "csvYaw": -90.0,
+      "liveYaw": -5.15,
+      "deltaDeg": 84.85
+    },
+    {
+      "index": 981,
+      "townId": "lampas:town_western_savanna_expanse_village_2",
+      "town": "Western Savanna Expanse Village 2",
+      "current": {
+        "x": -18366.5,
+        "y": 68.0,
+        "z": 2682.5
+      },
+      "csvYaw": 71.6,
+      "liveYaw": 176.86,
+      "deltaDeg": 105.26
+    }
+  ]
+}
